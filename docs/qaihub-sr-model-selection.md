@@ -39,6 +39,8 @@ QuickSRNetLarge 是首版默认候选。它的 w8a8 文件约 462 KB，S25 上 3
 
 QuickSRNetLarge w8a8 的 LiteRT 契约已经从 release metadata 验证。输入是 RGB `uint8` 的 `[1,128,128,3]`，输入量化 scale 是 `1/255`。输出是 RGB `uint8` 的 `[1,512,512,3]`，输出量化 scale 同样是 `1/255`。这意味着当前 Android 管线需要增加 128×128 取样、RGB 转换和 4×输出回采样，不能直接把任意屏幕帧尺寸传入模型。
 
+项目自己的 AI Hub job `jpe9oznvg` 已在 Samsung Galaxy S24 Ultra、Android 14、Snapdragon 8 Gen 3 上完成验证。35 层全部运行于 NPU，估算推理时间为 `0.502 ms`，warm load 为 `162.202 ms`，峰值内存约 `128.58 MB`。该结果来自随机输入的 profiling job，端到端预处理、回显和编码耗时仍需在实体手机上测量。
+
 ### P1 画质模式
 
 | 模型 | 量化资产 | S25 TFLite NPU 推理 | 峰值内存 | 参考指标 | 结论 |
