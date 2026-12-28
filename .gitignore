@@ -16,3 +16,4 @@ local.properties
 .qaihub-venv/
 models/*.tflite
 models/qaihub/
+models/vfi/

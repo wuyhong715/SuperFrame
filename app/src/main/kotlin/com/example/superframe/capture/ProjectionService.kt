@@ -28,6 +28,8 @@ import com.example.superframe.processing.BackendState
 import com.example.superframe.processing.EnhancementConfig
 import com.example.superframe.processing.FramePipeline
 import com.example.superframe.processing.ModelPackStore
+import com.example.superframe.processing.VfiBackendSelector
+import com.example.superframe.processing.VfiModelPackStore
 
 class ProjectionService : Service() {
     private var projection: MediaProjection? = null
@@ -87,6 +89,8 @@ class ProjectionService : Service() {
         callbackHandler.post {
             val installedModel = ModelPackStore(this).activeModel()
             val selection = BackendSelector(this).select(installedModel)
+            val installedVfiModel = VfiModelPackStore(this).activeModel()
+            val vfiSelection = VfiBackendSelector(this).select(installedVfiModel)
             pipeline = FramePipeline(
                 backend = selection.backend,
                 config = EnhancementConfig(
@@ -95,11 +99,15 @@ class ProjectionService : Service() {
                     inputWidth = width,
                     inputHeight = height,
                 ),
+                interpolationBackend = vfiSelection.backend,
             )
             backendLabel = when {
                 installedModel == null -> "NPU→GPU"
                 selection.backend.availability.state == BackendState.MODEL_MISSING -> "NPU→GPU"
                 else -> "${selection.backend.kind.label} · ${installedModel.spec.displayName.substringBefore(" · ")}"
+            }
+            if (vfiSelection.backend != null) {
+                backendLabel += " + VFI ${vfiSelection.backend.kind.label}"
             }
             FrameHub.started("$backendLabel · ${selection.backend.availability.detail}")
         }
@@ -107,13 +115,15 @@ class ProjectionService : Service() {
         imageReader?.setOnImageAvailableListener({ reader ->
             reader.acquireLatestImage()?.use { image ->
                 val bitmap = image.toBitmap()
-                val processed = pipeline?.process(bitmap) ?: return@use
-                FrameHub.update(
-                    frame = processed.bitmap,
-                    backendLabel = backendLabel,
-                    inferenceMs = processed.inferenceMs,
-                    frameIndex = processed.frameIndex,
-                )
+                val processedFrames = pipeline?.processWithInterpolation(bitmap) ?: return@use
+                processedFrames.forEach { processed ->
+                    FrameHub.update(
+                        frame = processed.bitmap,
+                        backendLabel = backendLabel,
+                        inferenceMs = processed.inferenceMs,
+                        frameIndex = processed.frameIndex,
+                    )
+                }
             }
         }, callbackHandler)
 

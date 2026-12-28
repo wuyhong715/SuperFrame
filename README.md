@@ -11,6 +11,8 @@
 - Qualcomm LiteRT NPU runtime、LiteRT GPU runtime 已接入 Gradle
 - P0 模型按型号独立放在 `filesDir/models/p0/*.tflite`，默认 QuickSRNetLarge w8a8
 - LiteRT 预处理固定为 RGB uint8 `[1,128,128,3]`，输出为 RGB uint8 `[1,512,512,3]`
+- VFI 已接入双帧管线，支持 RIFE v4.6、RIFE v4.22-lite 和 IFRNet-S ANVIL 风格 INT8 残差部署包
+- VFI 先用 Vulkan compute 做双帧缩放与 RGBA→RGB 打包，再按 NPU→GPU 顺序运行 LiteRT。IFRNet-S 的部署输出是 NPU INT8 残差，基准帧合成留在 Kotlin 侧
 - 未安装模型时进入原始帧演示模式，用于验证授权、捕获、旋转和回显链路
 - 单元测试验证后端优先级、P0 模型目录和默认能力，Compose 仪器测试验证首屏控件
 
@@ -42,18 +44,18 @@ adb shell monkey -p com.example.superframe 1
 /data/data/com.example.superframe/files/models/p0/quicksrnetlarge.tflite
 ```
 
-首版 P0 模型契约已经冻结在 `P0ModelCatalog` 和 `SrBitmapPreprocessor`。模型会话在服务生命周期内复用，不应每帧重新编译。30→60 插帧仍需独立的 VFI 模型和帧队列，Qualcomm AI Hub 0.70.0 目录本身没有可直接替代的 VFI 模型。
+首版 P0 模型契约已经冻结在 `P0ModelCatalog` 和 `SrBitmapPreprocessor`。模型会话在服务生命周期内复用，不应每帧重新编译。VFI 使用独立的双帧队列，Qualcomm AI Hub 0.70.0 目录本身没有可直接替代的 VFI 模型。
 
 Qualcomm AI Hub Models 的全量目录、超分资产和分层接入建议见 [`docs/qaihub-sr-model-selection.md`](docs/qaihub-sr-model-selection.md)。首版默认候选是 QuickSRNetLarge w8a8，QuickSRNetMedium 和 QuickSRNetSmall 用作温控降级档。
 
-VFI 模型选型和接入约束见 [`docs/vfi-model-selection.md`](docs/vfi-model-selection.md)。AI Hub Models 0.70.0 没有现成 VFI 资产，当前建议以 IFRNet-S 做 LiteRT 转换 Spike，以 RIFE-lite 做质量基线。ANVIL-S 依赖 H.264 解码运动矢量，只适合后续自有播放器路线。
+VFI 模型选型和接入约束见 [`docs/vfi-model-selection.md`](docs/vfi-model-selection.md)，部署包转换契约见 [`docs/vfi-deployment.md`](docs/vfi-deployment.md)。AI Hub Models 0.70.0 没有现成 VFI 资产，仓库中的模型目录是部署包命名和运行时契约，不能把原始 `.pkl` 或 checkpoint 直接改名导入。ANVIL-S 的 H.264 运动矢量优化只适合后续自有播放器路线，当前 MediaProjection 版本使用 ANVIL 风格的 Vulkan 预处理加 NPU INT8 残差合成。
 
 ## 已知边界
 
 - DRM 或 `FLAG_SECURE` 内容可能显示黑屏
 - MediaProjection 结果只能在本应用窗口回显，无法透明替换其他应用的原始 Surface
 - NPU delegate 依赖芯片厂商和模型算子覆盖，非 Qualcomm 设备会先进入 GPU 探测
-- 模型权重按需导入，不打包进 APK。当前接入的是单帧 P0 超分，30→60 插帧尚未接入
+- 模型权重按需导入，不打包进 APK。VFI 需要经过固定 shape、NHWC、W8A8 转换，原始 checkpoint 不可直接使用
 - 短片编码导出和音频回放捕获将在当前帧管线之上接入 MediaCodec
 - 实体旗舰机上的持续帧率、温升、功耗和 NPU 兼容性仍需 P0 设备矩阵验证
 
@@ -62,4 +64,5 @@ VFI 模型选型和接入约束见 [`docs/vfi-model-selection.md`](docs/vfi-mode
 ```bash
 ./gradlew --no-daemon --no-parallel --max-workers=1 :app:testDebugUnitTest
 ./gradlew --no-daemon --no-parallel --max-workers=1 :app:lintDebug
+./gradlew --no-daemon --no-parallel --max-workers=1 :app:assembleDebug
 ```

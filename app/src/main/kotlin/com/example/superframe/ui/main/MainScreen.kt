@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import com.example.superframe.capture.CaptureState
 import com.example.superframe.processing.P0ModelId
 import com.example.superframe.processing.P0ModelSpec
+import com.example.superframe.processing.VfiModelId
+import com.example.superframe.processing.VfiModelSpec
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,7 +56,12 @@ fun MainScreen(
     p0Models: List<P0ModelSpec> = emptyList(),
     selectedModel: P0ModelSpec? = null,
     onSelectModel: (P0ModelId) -> Unit = {},
+    vfiModels: List<VfiModelSpec> = emptyList(),
+    selectedVfiModel: VfiModelSpec? = null,
+    vfiStatus: String = "未安装 VFI 部署包",
+    onSelectVfiModel: (VfiModelId) -> Unit = {},
     onImportModel: () -> Unit = {},
+    onImportVfiModel: () -> Unit = {},
 ) {
     val context = LocalContext.current
     Scaffold(
@@ -97,7 +104,12 @@ fun MainScreen(
                 p0Models = p0Models,
                 selectedModel = selectedModel,
                 onSelectModel = onSelectModel,
+                vfiModels = vfiModels,
+                selectedVfiModel = selectedVfiModel,
+                vfiStatus = vfiStatus,
+                onSelectVfiModel = onSelectVfiModel,
                 onImportModel = onImportModel,
+                onImportVfiModel = onImportVfiModel,
             )
             LimitationsCard()
             Spacer(Modifier.height(20.dp))
@@ -227,7 +239,12 @@ private fun BackendCard(
     p0Models: List<P0ModelSpec>,
     selectedModel: P0ModelSpec?,
     onSelectModel: (P0ModelId) -> Unit,
+    vfiModels: List<VfiModelSpec>,
+    selectedVfiModel: VfiModelSpec?,
+    vfiStatus: String,
+    onSelectVfiModel: (VfiModelId) -> Unit,
     onImportModel: () -> Unit,
+    onImportVfiModel: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -248,6 +265,32 @@ private fun BackendCard(
                         )
                     }
                 }
+            }
+            if (vfiModels.isNotEmpty()) {
+                HorizontalDivider()
+                Text("VFI 模型部署包（固定形状 W8A8 TFLite）", style = MaterialTheme.typography.labelLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    vfiModels.forEach { model ->
+                        FilterChip(
+                            selected = selectedVfiModel?.id == model.id,
+                            onClick = { onSelectVfiModel(model.id) },
+                            label = { Text(model.displayName) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("VFI 状态", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(vfiStatus, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    OutlinedButton(onClick = onImportVfiModel) { Text("导入 VFI") }
+                }
+                Text(
+                    "只能导入转换后的 .tflite 部署包。RIFE .pkl 与 IFRNet 原始 checkpoint 需要先导出为固定 [1,256,448,6]、NHWC、INT8 模型。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

@@ -1,0 +1,40 @@
+#version 450
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+layout(set = 0, binding = 0, std430) readonly buffer InputBuffer { uint pixels[]; } inputBuffer;
+layout(set = 0, binding = 1, std430) writeonly buffer OutputBuffer { uint pixels[]; } outputBuffer;
+layout(push_constant) uniform Params {
+    uint sourceWidth;
+    uint sourceHeight;
+    uint targetWidth;
+    uint targetHeight;
+} params;
+
+uint readByte(uint byteIndex) {
+    uint word = inputBuffer.pixels[byteIndex >> 2u];
+    return (word >> ((byteIndex & 3u) * 8u)) & 255u;
+}
+
+void writeRgba(uint pixelIndex, uint red, uint green, uint blue, uint alpha) {
+    outputBuffer.pixels[pixelIndex] = red | (green << 8u) | (blue << 16u) | (alpha << 24u);
+}
+
+void main() {
+    uint x = gl_GlobalInvocationID.x;
+    uint y = gl_GlobalInvocationID.y;
+    if (x >= params.targetWidth || y >= params.targetHeight) return;
+    uint sourceX = min(params.sourceWidth - 1u, x * params.sourceWidth / params.targetWidth);
+    uint sourceY = min(params.sourceHeight - 1u, y * params.sourceHeight / params.targetHeight);
+    uint sourcePixel = (sourceY * params.sourceWidth + sourceX) * 4u;
+    uint targetPixel = y * params.targetWidth + x;
+    uint targetPixels = params.targetWidth * params.targetHeight;
+    for (uint frame = 0u; frame < 2u; ++frame) {
+        uint inputOffset = frame * params.sourceWidth * params.sourceHeight * 4u;
+        uint outputOffset = frame * targetPixels;
+        writeRgba(
+            outputOffset + targetPixel,
+            readByte(inputOffset + sourcePixel),
+            readByte(inputOffset + sourcePixel + 1u),
+            readByte(inputOffset + sourcePixel + 2u),
+            readByte(inputOffset + sourcePixel + 3u));
+    }
+}

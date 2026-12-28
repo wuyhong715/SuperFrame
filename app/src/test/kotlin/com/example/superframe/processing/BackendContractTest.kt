@@ -31,4 +31,25 @@ class BackendContractTest {
             assertEquals(spec, P0ModelCatalog.fromFileName("/downloads/${spec.fileName}"))
         }
     }
+
+    @Test
+    fun vfiCatalogContainsRequestedModelsWithAnvilFriendlyContracts() {
+        assertEquals(
+            listOf(VfiModelId.RIFE_V46, VfiModelId.RIFE_V422_LITE, VfiModelId.IFRNET_S),
+            VfiModelCatalog.all.map { it.id },
+        )
+        assertTrue(VfiModelCatalog.all.all { it.inputChannels == 6 && it.outputChannels == 3 })
+        assertTrue(VfiModelCatalog.get(VfiModelId.IFRNET_S).operatorProfile.contains("Conv+ReLU"))
+        assertEquals(VfiOutputKind.RESIDUAL, VfiModelCatalog.get(VfiModelId.IFRNET_S).outputKind)
+        assertEquals(VfiOutputKind.FRAME, VfiModelCatalog.get(VfiModelId.RIFE_V422_LITE).outputKind)
+    }
+
+    @Test
+    fun vfiCatalogUsesFixedShapesForNpuDeployment() {
+        VfiModelCatalog.all.forEach { spec ->
+            assertTrue(spec.inputWidth > 0)
+            assertTrue(spec.inputHeight > 0)
+            assertEquals(1f / 255f, spec.quantizationScale, 0.000001f)
+        }
+    }
 }

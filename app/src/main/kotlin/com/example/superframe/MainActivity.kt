@@ -37,6 +37,8 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
     val captureState = viewModel.captureState.collectAsStateWithLifecycle().value
     val modelStatus = viewModel.modelStatus.collectAsStateWithLifecycle().value
     val selectedModel = viewModel.selectedModel.collectAsStateWithLifecycle().value
+    val vfiStatus = viewModel.vfiStatus.collectAsStateWithLifecycle().value
+    val selectedVfiModel = viewModel.selectedVfiModel.collectAsStateWithLifecycle().value
     val projectionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -50,6 +52,9 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
     val modelLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(viewModel::installModel) }
+    val vfiModelLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(viewModel::installVfiModel) }
 
     MainScreen(
         state = captureState,
@@ -57,11 +62,16 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
         p0Models = viewModel.p0Models,
         selectedModel = selectedModel,
         onSelectModel = viewModel::selectModel,
+        vfiModels = viewModel.vfiModels,
+        selectedVfiModel = selectedVfiModel,
+        vfiStatus = vfiStatus,
+        onSelectVfiModel = viewModel::selectVfiModel,
         onStart = {
             val manager = it.getSystemService(android.media.projection.MediaProjectionManager::class.java)
             projectionLauncher.launch(manager.createScreenCaptureIntent())
         },
         onStop = viewModel::stopProjection,
         onImportModel = { modelLauncher.launch(arrayOf("application/octet-stream", "application/tflite", "*/*")) },
+        onImportVfiModel = { vfiModelLauncher.launch(arrayOf("application/octet-stream", "application/tflite", "*/*")) },
     )
 }

@@ -91,6 +91,8 @@ AI Hub 官方支持从自有模型导出、编译、下载和真机 profiling。
 
 当前项目选择 `IFRNet-S` 作为 P0 转换 Spike，`RIFE 4.22.lite` 作为质量基线，`ANVIL-S` 作为需要自有播放器和 H.264 motion-vector 管线的专项候选。没有完成 AI Hub 真机验证之前，不把任何候选标记为默认生产模型。
 
+运行时已经提供三个固定部署包契约和导入入口，详见 [`vfi-deployment.md`](vfi-deployment.md)。当前实现把 IFRNet-S 的移动端部署包定义为 ANVIL 风格 residual graph。它使用 Vulkan 预处理双帧，NPU 运行 INT8 residual 网络，再在 Kotlin 侧完成基准帧合成。这个部署包需要重新导出或蒸馏，不能把官方 IFRNet frame-synthesis checkpoint 直接当作 residual 模型。
+
 ## 参考来源
 
 - [Qualcomm AI Hub Models catalog and export workflow](https://github.com/qualcomm/ai-hub-models/blob/main/src/README.md)

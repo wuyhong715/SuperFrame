@@ -6,9 +6,12 @@ import android.os.SystemClock
 class FramePipeline(
     private val backend: EnhancementBackend,
     private val config: EnhancementConfig,
+    interpolationBackend: FrameInterpolationBackend? = null,
 ) : AutoCloseable {
     private var frameCount = 0L
     private var totalInferenceMs = 0L
+    private var previousInput: Bitmap? = null
+    private var activeInterpolationBackend: FrameInterpolationBackend? = interpolationBackend
 
     fun process(frame: Bitmap): ProcessedFrame {
         val start = SystemClock.elapsedRealtime()
@@ -24,7 +27,52 @@ class FramePipeline(
         )
     }
 
-    override fun close() = backend.close()
+    /** Emits an interpolated midpoint followed by the newest content frame when VFI is ready. */
+    fun processWithInterpolation(frame: Bitmap): List<ProcessedFrame> {
+        val previous = previousInput
+        previousInput = frame
+        val vfi = activeInterpolationBackend
+        if (!config.frameInterpolation || vfi == null || previous == null) {
+            return listOf(process(frame))
+        }
+        if (previous.width != frame.width || previous.height != frame.height) {
+            // Android 14 can resize a selected app window while projection remains active. Do
+            // not disable VFI permanently just because one pair straddled that resize event.
+            return listOf(process(frame))
+        }
+        if (!hasMeaningfulDifference(previous, frame)) {
+            return listOf(process(frame))
+        }
+        val midpoint = runCatching { vfi.interpolate(previous, frame) }.getOrElse {
+            activeInterpolationBackend = null
+            vfi.close()
+            return listOf(process(frame))
+        }
+        return listOf(process(midpoint), process(frame))
+    }
+
+    override fun close() {
+        activeInterpolationBackend?.close()
+        backend.close()
+    }
+
+    private fun hasMeaningfulDifference(first: Bitmap, second: Bitmap): Boolean {
+        val sampleWidth = 12
+        val sampleHeight = 8
+        var total = 0L
+        var samples = 0
+        for (y in 0 until sampleHeight) {
+            for (x in 0 until sampleWidth) {
+                val firstPixel = first.getPixel(first.width * (x + 1) / (sampleWidth + 1), first.height * (y + 1) / (sampleHeight + 1))
+                val secondPixel = second.getPixel(second.width * (x + 1) / (sampleWidth + 1), second.height * (y + 1) / (sampleHeight + 1))
+                total += kotlin.math.abs(((firstPixel ushr 16) and 0xff) - ((secondPixel ushr 16) and 0xff))
+                total += kotlin.math.abs(((firstPixel ushr 8) and 0xff) - ((secondPixel ushr 8) and 0xff))
+                total += kotlin.math.abs((firstPixel and 0xff) - (secondPixel and 0xff))
+                samples += 3
+            }
+        }
+        return total.toDouble() / samples >= 2.0
+    }
 }
 
 data class ProcessedFrame(
