@@ -3,6 +3,7 @@ package com.example.superframe.processing
 import android.content.Context
 import android.net.Uri
 import java.io.File
+import java.io.FileInputStream
 import java.security.MessageDigest
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -50,6 +51,13 @@ class ModelPackStore(private val context: Context) {
             }
         } ?: error("无法读取模型文件")
 
+        try {
+            validateLiteRtPack(temporary)
+        } catch (error: Throwable) {
+            temporary.delete()
+            throw error
+        }
+
         val actualSha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
         if (expectedSha256 != null && !actualSha256.equals(expectedSha256, ignoreCase = true)) {
             temporary.delete()
@@ -78,6 +86,21 @@ class ModelPackStore(private val context: Context) {
         if (!file.isFile || file.length() <= 0L) return false
         preferences.edit().putString(KEY_ACTIVE_MODEL, spec.id.value).apply()
         return true
+    }
+
+    private fun validateLiteRtPack(file: File) {
+        FileInputStream(file).use { input ->
+            val header = ByteArray(8)
+            var offset = 0
+            while (offset < header.size) {
+                val read = input.read(header, offset, header.size - offset)
+                if (read <= 0) break
+                offset += read
+            }
+            check(offset == header.size && header.copyOfRange(4, 8).contentEquals("TFL3".toByteArray())) {
+                "文件不是有效的 LiteRT TFLite 部署包"
+            }
+        }
     }
 
     companion object {
