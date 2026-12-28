@@ -46,6 +46,8 @@ adb shell monkey -p com.example.superframe 1
 
 Qualcomm AI Hub Models 的全量目录、超分资产和分层接入建议见 [`docs/qaihub-sr-model-selection.md`](docs/qaihub-sr-model-selection.md)。首版默认候选是 QuickSRNetLarge w8a8，QuickSRNetMedium 和 QuickSRNetSmall 用作温控降级档。
 
+VFI 模型选型和接入约束见 [`docs/vfi-model-selection.md`](docs/vfi-model-selection.md)。AI Hub Models 0.70.0 没有现成 VFI 资产，当前建议以 IFRNet-S 做 LiteRT 转换 Spike，以 RIFE-lite 做质量基线。ANVIL-S 依赖 H.264 解码运动矢量，只适合后续自有播放器路线。
+
 ## 已知边界
 
 - DRM 或 `FLAG_SECURE` 内容可能显示黑屏
