@@ -39,6 +39,10 @@ class ProjectionService : Service() {
     private var worker: Handler? = null
     private var pipeline: FramePipeline? = null
     private var projectionCallback: MediaProjection.Callback? = null
+    private var captureWidth = 0
+    private var captureHeight = 0
+    private var captureDensity = 0
+    private var currentBackendLabel = "NPU→GPU"
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null) return START_NOT_STICKY
@@ -76,16 +80,19 @@ class ProjectionService : Service() {
         val width = metrics.widthPixels.coerceAtMost(MAX_CAPTURE_WIDTH)
         val height = metrics.heightPixels.coerceAtMost(MAX_CAPTURE_HEIGHT)
         val density = metrics.densityDpi
+        captureWidth = width
+        captureHeight = height
+        captureDensity = density
 
         workerThread = HandlerThread("superframe-capture").also { it.start() }
         worker = Handler(workerThread!!.looper)
-        imageReader = ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2)
-        var backendLabel = "NPU→GPU"
+        currentBackendLabel = "NPU→GPU"
 
         // Model compilation, warm-up, inference and close all stay on this one handler thread.
         // The first frames can arrive while compilation is in progress and are intentionally
         // dropped until the pipeline is ready.
         val callbackHandler = checkNotNull(worker)
+        imageReader = createImageReader(width, height, callbackHandler)
         callbackHandler.post {
             val installedModel = ModelPackStore(this).activeModel()
             val selection = BackendSelector(this).select(installedModel)
@@ -101,40 +108,39 @@ class ProjectionService : Service() {
                 ),
                 interpolationBackend = vfiSelection.backend,
             )
-            backendLabel = when {
+            currentBackendLabel = when {
                 installedModel == null -> "NPU→GPU"
                 selection.backend.availability.state == BackendState.MODEL_MISSING -> "NPU→GPU"
                 else -> "${selection.backend.kind.label} · ${installedModel.spec.displayName.substringBefore(" · ")}"
             }
             if (vfiSelection.backend != null) {
-                backendLabel += " + VFI ${vfiSelection.backend.kind.label}"
+                currentBackendLabel += " + VFI ${vfiSelection.backend.kind.label}"
             }
-            FrameHub.started("$backendLabel · ${selection.backend.availability.detail}")
+            FrameHub.started("$currentBackendLabel · ${selection.backend.availability.detail}")
         }
-
-        imageReader?.setOnImageAvailableListener({ reader ->
-            reader.acquireLatestImage()?.use { image ->
-                val bitmap = image.toBitmap()
-                val processedFrames = pipeline?.processWithInterpolation(bitmap) ?: return@use
-                processedFrames.forEach { processed ->
-                    FrameHub.update(
-                        frame = processed.bitmap,
-                        backendLabel = backendLabel,
-                        inferenceMs = processed.inferenceMs,
-                        frameIndex = processed.frameIndex,
-                    )
-                }
-            }
-        }, callbackHandler)
 
         projectionCallback = object : MediaProjection.Callback() {
             override fun onCapturedContentResize(width: Int, height: Int) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && width > 0 && height > 0) {
                     // Android 14 can change the selected app window while projection is active.
-                    // Keep the display surface alive and let the consumer observe the new size.
+                    // Recreate ImageReader together with the VirtualDisplay surface so rotation
+                    // and window changes do not leave the pipeline reading the old dimensions.
                     worker?.post {
-                        virtualDisplay?.resize(width, height, density)
-                        FrameHub.started("捕获窗口 ${width}×${height}")
+                        if (width == captureWidth && height == captureHeight) return@post
+                        val callbackHandler = worker ?: return@post
+                        runCatching {
+                            val replacement = createImageReader(width, height, callbackHandler)
+                            virtualDisplay?.resize(width, height, captureDensity)
+                            virtualDisplay?.surface = replacement.surface
+                            val previous = imageReader
+                            imageReader = replacement
+                            captureWidth = width
+                            captureHeight = height
+                            previous?.close()
+                            FrameHub.started("捕获窗口 ${width}×${height}")
+                        }.onFailure { error ->
+                            FrameHub.started("捕获窗口调整失败 · ${error.message ?: "保持原尺寸"}")
+                        }
                     }
                 }
             }
@@ -186,6 +192,9 @@ class ProjectionService : Service() {
         workerThread?.quitSafely()
         workerThread = null
         worker = null
+        captureWidth = 0
+        captureHeight = 0
+        captureDensity = 0
     }
 
     private fun buildNotification(): Notification {
@@ -215,6 +224,24 @@ class ProjectionService : Service() {
             manager.defaultDisplay.getRealMetrics(metrics)
         }
     }
+
+    private fun createImageReader(width: Int, height: Int, handler: Handler): ImageReader =
+        ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2).also { reader ->
+            reader.setOnImageAvailableListener({ availableReader ->
+                availableReader.acquireLatestImage()?.use { image ->
+                    val bitmap = image.toBitmap()
+                    val processedFrames = pipeline?.processWithInterpolation(bitmap) ?: return@use
+                    processedFrames.forEach { processed ->
+                        FrameHub.update(
+                            frame = processed.bitmap,
+                            backendLabel = currentBackendLabel,
+                            inferenceMs = processed.inferenceMs,
+                            frameIndex = processed.frameIndex,
+                        )
+                    }
+                }
+            }, handler)
+        }
 
     companion object {
         const val EXTRA_RESULT_CODE = "result_code"
