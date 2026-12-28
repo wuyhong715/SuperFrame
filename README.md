@@ -1,0 +1,60 @@
+# SuperFrame 超帧实验室
+
+一个面向 Android 10+ 的 MediaProjection 实时画面增强原型。应用请求系统授权后捕获整屏或单个 App 画面，在本机通过统一的 LiteRT 后端接口进行超分与插帧处理，再在应用自己的窗口中回显。
+
+## 当前实现
+
+- MediaProjection 前台服务，包含 `FOREGROUND_SERVICE_MEDIA_PROJECTION` 权限和持续通知
+- Android 14+ 可使用系统的单 App 窗口选择，Android 10+ 支持整屏捕获
+- `ImageReader` → `Bitmap` → Compose 预览的完整帧桥接
+- NPU 优先、GPU 回退的 LiteRT 后端选择器
+- Qualcomm LiteRT NPU runtime、LiteRT GPU runtime 已接入 Gradle
+- 模型文件独立放在 `filesDir/models/superframe-sr-vfi.tflite`
+- 未安装模型时进入原始帧演示模式，用于验证授权、捕获、旋转和回显链路
+- 单元测试验证后端优先级和默认能力，Compose 仪器测试验证首屏控件
+
+模型包的输入输出契约仍需在 P0 Spike 中冻结。当前 `LiteRtBackend` 保持已编译模型会话，但不会把未知模型输出直接当作像素写回，避免模型契约不匹配导致花屏。
+
+## 构建
+
+```bash
+cd SuperFrame
+./gradlew --no-daemon --no-parallel --max-workers=1 :app:assembleDebug
+```
+
+工程的 `gradle.properties` 将 Gradle 最大堆内存限制为 2G。构建产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
+
+## 运行
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell monkey -p com.example.superframe 1
+```
+
+点击“开始捕获”，在系统授权界面选择整屏或单个 App。选择完成后，画面会进入本应用的实时预览区域。点击“停止”或撤销系统授权即可结束捕获。
+
+## 模型接入点
+
+`processing/EnhancementBackend.kt` 提供 `BackendSelector` 和 `EnhancementBackend`。选择顺序固定为 NPU、GPU。模型包下载器可把经过签名和哈希校验的 `.tflite` 文件写入以下路径：
+
+```text
+/data/data/com.example.superframe/files/models/superframe-sr-vfi.tflite
+```
+
+模型契约确定后，在 `LiteRtBackend.enhance` 中补充输入张量预处理、SR 输出重建和 VFI 时间戳调度。模型会话在服务生命周期内复用，不应每帧重新编译。
+
+## 已知边界
+
+- DRM 或 `FLAG_SECURE` 内容可能显示黑屏
+- MediaProjection 结果只能在本应用窗口回显，无法透明替换其他应用的原始 Surface
+- NPU delegate 依赖芯片厂商和模型算子覆盖，非 Qualcomm 设备会先进入 GPU 探测
+- 当前原型没有内置 SR/VFI 权重，未宣称真实画质提升
+- 短片编码导出和音频回放捕获将在当前帧管线之上接入 MediaCodec
+- 实体旗舰机上的持续帧率、温升、功耗和 NPU 兼容性仍需 P0 设备矩阵验证
+
+## 验证命令
+
+```bash
+./gradlew --no-daemon --no-parallel --max-workers=1 :app:testDebugUnitTest
+./gradlew --no-daemon --no-parallel --max-workers=1 :app:lintDebug
+```

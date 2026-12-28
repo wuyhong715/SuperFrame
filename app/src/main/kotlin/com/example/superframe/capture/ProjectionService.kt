@@ -1,0 +1,235 @@
+package com.example.superframe.capture
+
+import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.pm.ServiceInfo
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.Image
+import android.media.ImageReader
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.util.DisplayMetrics
+import android.view.WindowManager
+import androidx.core.app.NotificationCompat
+import com.example.superframe.R
+import com.example.superframe.processing.BackendSelector
+import com.example.superframe.processing.BackendState
+import com.example.superframe.processing.EnhancementConfig
+import com.example.superframe.processing.FramePipeline
+import com.example.superframe.processing.ModelPackStore
+
+class ProjectionService : Service() {
+    private var projection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
+    private var imageReader: ImageReader? = null
+    private var workerThread: HandlerThread? = null
+    private var worker: Handler? = null
+    private var pipeline: FramePipeline? = null
+    private var projectionCallback: MediaProjection.Callback? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent == null) return START_NOT_STICKY
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+        if (projection != null) return START_STICKY
+
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
+        val resultData = intent.parcelableIntent<Intent>(EXTRA_RESULT_DATA)
+        if (resultCode != Activity.RESULT_OK || resultData == null) {
+            FrameHub.stopped("未取得屏幕捕获授权")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        projection = manager.getMediaProjection(resultCode, resultData)
+        projection?.let { startProjection(it) } ?: run {
+            FrameHub.stopped("系统拒绝 MediaProjection")
+            stopSelf()
+        }
+        return START_STICKY
+    }
+
+    private fun startProjection(mediaProjection: MediaProjection) {
+        val metrics = displayMetrics()
+        val width = metrics.widthPixels.coerceAtMost(MAX_CAPTURE_WIDTH)
+        val height = metrics.heightPixels.coerceAtMost(MAX_CAPTURE_HEIGHT)
+        val density = metrics.densityDpi
+
+        workerThread = HandlerThread("superframe-capture").also { it.start() }
+        worker = Handler(workerThread!!.looper)
+        imageReader = ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2)
+        val model = ModelPackStore(this).activeModel()
+        val selection = BackendSelector(this).select(model)
+        pipeline = FramePipeline(
+            backend = selection.backend,
+            config = EnhancementConfig(
+                superResolution = true,
+                frameInterpolation = true,
+                inputWidth = width,
+                inputHeight = height,
+            ),
+        )
+        val backendLabel = if (selection.backend.availability.state == BackendState.MODEL_MISSING) {
+            "NPU→GPU"
+        } else {
+            selection.backend.kind.label
+        }
+        FrameHub.started("$backendLabel · ${selection.backend.availability.detail}")
+
+        val callbackHandler = checkNotNull(worker)
+        imageReader?.setOnImageAvailableListener({ reader ->
+            reader.acquireLatestImage()?.use { image ->
+                val bitmap = image.toBitmap()
+                val processed = pipeline?.process(bitmap) ?: return@use
+                FrameHub.update(
+                    frame = processed.bitmap,
+                    backendLabel = backendLabel,
+                    inferenceMs = processed.inferenceMs,
+                    frameIndex = processed.frameIndex,
+                )
+            }
+        }, callbackHandler)
+
+        projectionCallback = object : MediaProjection.Callback() {
+            override fun onCapturedContentResize(width: Int, height: Int) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && width > 0 && height > 0) {
+                    // Android 14 can change the selected app window while projection is active.
+                    // Keep the display surface alive and let the consumer observe the new size.
+                    worker?.post {
+                        virtualDisplay?.resize(width, height, density)
+                        FrameHub.started("捕获窗口 ${width}×${height}")
+                    }
+                }
+            }
+
+            override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !isVisible) {
+                    FrameHub.started("捕获窗口暂时不可见")
+                }
+            }
+
+            override fun onStop() {
+                FrameHub.stopped("系统已停止屏幕捕获")
+                stopCapture()
+                stopSelf()
+            }
+        }
+        mediaProjection.registerCallback(projectionCallback!!, worker)
+        virtualDisplay = mediaProjection.createVirtualDisplay(
+            "SuperFrameCapture",
+            width,
+            height,
+            density,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            imageReader!!.surface,
+            null,
+            callbackHandler,
+        )
+    }
+
+    override fun onDestroy() {
+        stopCapture()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun stopCapture() {
+        projectionCallback?.let { callback -> projection?.unregisterCallback(callback) }
+        projectionCallback = null
+        virtualDisplay?.release()
+        virtualDisplay = null
+        imageReader?.close()
+        imageReader = null
+        pipeline?.close()
+        pipeline = null
+        projection?.stop()
+        projection = null
+        workerThread?.quitSafely()
+        workerThread = null
+        worker = null
+    }
+
+    private fun buildNotification(): Notification {
+        val channelId = "superframe_projection"
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    channelId,
+                    getString(R.string.projection_channel_name),
+                    NotificationManager.IMPORTANCE_LOW,
+                ),
+            )
+        }
+        return NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle(getString(R.string.projection_notification))
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
+    }
+
+    private fun displayMetrics(): DisplayMetrics {
+        val manager = getSystemService(WindowManager::class.java)
+        return DisplayMetrics().also { metrics ->
+            @Suppress("DEPRECATION")
+            manager.defaultDisplay.getRealMetrics(metrics)
+        }
+    }
+
+    companion object {
+        const val EXTRA_RESULT_CODE = "result_code"
+        const val EXTRA_RESULT_DATA = "result_data"
+        private const val NOTIFICATION_ID = 9001
+        private const val MAX_CAPTURE_WIDTH = 1920
+        private const val MAX_CAPTURE_HEIGHT = 1080
+
+        fun intent(context: Context, resultCode: Int, resultData: Intent): Intent =
+            Intent(context, ProjectionService::class.java).apply {
+                putExtra(EXTRA_RESULT_CODE, resultCode)
+                putExtra(EXTRA_RESULT_DATA, resultData)
+            }
+    }
+}
+
+private fun Image.toBitmap(): Bitmap {
+    val plane = planes.first()
+    val pixelStride = plane.pixelStride
+    val rowStride = plane.rowStride
+    val rowPadding = rowStride - pixelStride * width
+    val padded = Bitmap.createBitmap(
+        width + rowPadding / pixelStride,
+        height,
+        Bitmap.Config.ARGB_8888,
+    )
+    padded.copyPixelsFromBuffer(plane.buffer)
+    val cropped = Bitmap.createBitmap(padded, 0, 0, width, height)
+    if (cropped !== padded) padded.recycle()
+    return cropped
+}
+
+@Suppress("DEPRECATION")
+private inline fun <reified T : android.os.Parcelable> Intent.parcelableIntent(key: String): T? =
+    if (Build.VERSION.SDK_INT >= 33) getParcelableExtra(key, T::class.java)
+    else getParcelableExtra(key)

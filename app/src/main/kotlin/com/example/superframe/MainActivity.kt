@@ -1,0 +1,63 @@
+package com.example.superframe
+
+import android.app.Activity
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.superframe.ui.main.MainScreen
+import com.example.superframe.ui.theme.SuperFrameTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            SuperFrameTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    SuperFrameApp()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
+    val captureState = viewModel.captureState.collectAsStateWithLifecycle().value
+    val modelStatus = viewModel.modelStatus.collectAsStateWithLifecycle().value
+    val projectionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            viewModel.startProjection(result.resultCode, data)
+        } else {
+            com.example.superframe.capture.FrameHub.stopped("用户取消了屏幕捕获授权")
+        }
+    }
+    val modelLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(viewModel::installModel) }
+
+    MainScreen(
+        state = captureState,
+        modelStatus = modelStatus,
+        onStart = {
+            val manager = it.getSystemService(android.media.projection.MediaProjectionManager::class.java)
+            projectionLauncher.launch(manager.createScreenCaptureIntent())
+        },
+        onStop = viewModel::stopProjection,
+        onImportModel = { modelLauncher.launch(arrayOf("*/*")) },
+    )
+}

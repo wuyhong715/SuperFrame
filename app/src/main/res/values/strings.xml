@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">超帧实验室</string>
+    <string name="projection_channel_name">SuperFrame 实时增强</string>
+    <string name="projection_notification">正在捕获并增强画面</string>
+</resources>

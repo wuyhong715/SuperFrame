@@ -1,0 +1,248 @@
+package com.example.superframe.ui.main
+
+import android.content.Context
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.superframe.capture.CaptureState
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(
+    state: CaptureState,
+    onStart: (Context) -> Unit,
+    onStop: () -> Unit,
+    modelStatus: String = "未安装模型包",
+    onImportModel: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("超帧实验室", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "MediaProjection · 端侧实时增强",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            HeroCard(running = state.running)
+            PreviewCard(state)
+            ControlCard(
+                running = state.running,
+                onStart = { onStart(context) },
+                onStop = onStop,
+            )
+            BackendCard(state, modelStatus, onImportModel)
+            LimitationsCard()
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun HeroCard(running: Boolean) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF17232F)),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                if (running) "正在增强屏幕画面" else "准备开始实时增强",
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "捕获画面只会在本机处理。首版链路支持 NPU 优先、GPU 回退，模型包安装后即可接入 SR/VFI 推理。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFFB7C7D8),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusPill("目标 2× 超分")
+                StatusPill("目标 30→60 FPS")
+                StatusPill("端侧离线")
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(label: String) {
+    Surface(
+        color = Color(0xFF294A63),
+        contentColor = Color(0xFFD7EEFF),
+        shape = RoundedCornerShape(50),
+    ) {
+        Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun PreviewCard(state: CaptureState) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("实时预览", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (state.running) "LIVE" else "IDLE",
+                    color = if (state.running) Color(0xFF2E9B68) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF0D1318)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val bitmap = state.frame
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = "捕获的屏幕画面",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                } else {
+                    Text(
+                        state.message ?: "点击开始捕获，选择整屏或单个 App",
+                        color = Color(0xFF91A1AE),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Metric("后端", state.backendLabel)
+                Metric("推理", if (state.inferenceMs > 0) "${state.inferenceMs} ms" else "等待模型")
+                Metric("帧", state.frameIndex.toString())
+            }
+        }
+    }
+}
+
+@Composable
+private fun Metric(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun ControlCard(running: Boolean, onStart: () -> Unit, onStop: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("捕获控制", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onStart, enabled = !running, modifier = Modifier.weight(1f)) { Text("开始捕获") }
+                OutlinedButton(onClick = onStop, enabled = running, modifier = Modifier.weight(1f)) { Text("停止") }
+            }
+            Text(
+                "系统授权窗口会让你选择整屏或单个 App。增强结果显示在本应用窗口，不会注入或替换原应用画面。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BackendCard(state: CaptureState, modelStatus: String, onImportModel: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("推理策略", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = state.backendLabel == "NPU", onClick = {}, label = { Text("NPU 优先") })
+                FilterChip(selected = state.backendLabel == "GPU", onClick = {}, label = { Text("GPU 回退") })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("模型包", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(modelStatus, style = MaterialTheme.typography.bodyMedium)
+                }
+                OutlinedButton(onClick = onImportModel) { Text("导入") }
+            }
+            HorizontalDivider()
+            Text(
+                "当前状态会根据模型包和设备能力自动选择。没有安装模型包时，预览仍可用于验证捕获、旋转和显示链路。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LimitationsCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("首版提示", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("• DRM 或 FLAG_SECURE 内容可能显示黑屏\n• 捕获和增强会增加延迟、功耗与温升\n• NPU 适配按芯片厂商分批验证\n• 录制导出将在同一条帧管线接入 MediaCodec", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
