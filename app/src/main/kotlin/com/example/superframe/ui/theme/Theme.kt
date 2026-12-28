@@ -24,6 +24,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
@@ -34,10 +35,27 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = primaryLight,
-    primaryContainer = primaryContainerLight,
-    secondary = secondaryLight,
-    tertiary = tertiaryLight
+    primary = Color(0xFF007AFF),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE5F1FF),
+    onPrimaryContainer = Color(0xFF003B73),
+    secondary = Color(0xFF5B6472),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE7E9ED),
+    onSecondaryContainer = Color(0xFF1E2329),
+    tertiary = Color(0xFF6D5DFB),
+    background = Color(0xFFF2F2F7),
+    onBackground = Color(0xFF1C1C1E),
+    surface = Color.White,
+    onSurface = Color(0xFF1C1C1E),
+    surfaceVariant = Color(0xFFE5E5EA),
+    onSurfaceVariant = Color(0xFF636366),
+    outline = Color(0xFFC7C7CC),
+    outlineVariant = Color(0xFFD1D1D6),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF9F9FB),
+    surfaceContainer = Color(0xFFF7F7FA),
+    surfaceContainerHigh = Color(0xFFF1F1F5),
 )
 
 @Composable

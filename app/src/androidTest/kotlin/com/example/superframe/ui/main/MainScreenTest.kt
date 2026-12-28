@@ -19,5 +19,8 @@ class MainScreenTest {
         composeTestRule.onNodeWithText("开始捕获").assertExists()
         composeTestRule.onNodeWithText("目标 2× 超分").assertExists()
         composeTestRule.onNodeWithText("NPU 优先").assertExists()
+        composeTestRule.onNodeWithText("增强范围").assertExists()
+        composeTestRule.onNodeWithText("超分强度").assertExists()
+        composeTestRule.onNodeWithText("超帧强度").assertExists()
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +28,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -41,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.example.superframe.capture.CaptureState
 import com.example.superframe.processing.P0ModelId
 import com.example.superframe.processing.P0ModelSpec
@@ -48,6 +52,10 @@ import com.example.superframe.ModelDownloadState
 import com.example.superframe.processing.VfiModelId
 import com.example.superframe.processing.VfiModelSpec
 import com.example.superframe.processing.VfiSourceCatalog
+import com.example.superframe.processing.EnhancementRegion
+import com.example.superframe.processing.EnhancementSettings
+import com.example.superframe.processing.SuperResolutionProfile
+import com.example.superframe.processing.VfiTarget
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +75,15 @@ fun MainScreen(
     onSelectVfiModel: (VfiModelId) -> Unit = {},
     onImportModel: () -> Unit = {},
     onImportVfiModel: () -> Unit = {},
+    enhancementSettings: EnhancementSettings = EnhancementSettings(),
+    onSuperResolutionEnabled: (Boolean) -> Unit = {},
+    onFrameInterpolationEnabled: (Boolean) -> Unit = {},
+    onSuperResolutionRegion: (EnhancementRegion) -> Unit = {},
+    onFrameInterpolationRegion: (EnhancementRegion) -> Unit = {},
+    onSuperResolutionProfile: (SuperResolutionProfile) -> Unit = {},
+    onSuperResolutionIntensity: (Int) -> Unit = {},
+    onFrameInterpolationIntensity: (Int) -> Unit = {},
+    onVfiTarget: (VfiTarget) -> Unit = {},
     performanceLogStatus: String = "暂无性能日志",
     onExportPerformanceLog: () -> Unit = {},
 ) {
@@ -105,6 +122,17 @@ fun MainScreen(
                 onStart = { onStart(context) },
                 onStop = onStop,
             )
+            EnhancementScopeCard(
+                settings = enhancementSettings,
+                onSuperResolutionEnabled = onSuperResolutionEnabled,
+                onFrameInterpolationEnabled = onFrameInterpolationEnabled,
+                onSuperResolutionRegion = onSuperResolutionRegion,
+                onFrameInterpolationRegion = onFrameInterpolationRegion,
+                onSuperResolutionProfile = onSuperResolutionProfile,
+                onSuperResolutionIntensity = onSuperResolutionIntensity,
+                onFrameInterpolationIntensity = onFrameInterpolationIntensity,
+                onVfiTarget = onVfiTarget,
+            )
             BackendCard(
                 state = state,
                 modelStatus = modelStatus,
@@ -133,7 +161,8 @@ fun MainScreen(
 @Composable
 private fun HeroCard(running: Boolean) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF17232F)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF4FF)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCFE5FF)),
         shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -141,13 +170,13 @@ private fun HeroCard(running: Boolean) {
             Text(
                 if (running) "正在增强屏幕画面" else "准备开始实时增强",
                 style = MaterialTheme.typography.headlineSmall,
-                color = Color.White,
+                color = Color(0xFF12395B),
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 "捕获画面只会在本机处理。P0 超分模型支持 NPU 优先、GPU 回退，模型包安装后即可实时增强。",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFB7C7D8),
+                color = Color(0xFF4D6680),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusPill("目标 2× 超分")
@@ -161,9 +190,10 @@ private fun HeroCard(running: Boolean) {
 @Composable
 private fun StatusPill(label: String) {
     Surface(
-        color = Color(0xFF294A63),
-        contentColor = Color(0xFFD7EEFF),
+        color = Color.White,
+        contentColor = Color(0xFF007AFF),
         shape = RoundedCornerShape(50),
+        shadowElevation = 1.dp,
     ) {
         Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium)
     }
@@ -173,7 +203,9 @@ private fun StatusPill(label: String) {
 private fun PreviewCard(state: CaptureState) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,7 +261,12 @@ private fun Metric(label: String, value: String) {
 
 @Composable
 private fun ControlCard(running: Boolean, onStart: () -> Unit, onStop: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("捕获控制", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -242,6 +279,166 @@ private fun ControlCard(running: Boolean, onStart: () -> Unit, onStop: () -> Uni
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+private fun EnhancementScopeCard(
+    settings: EnhancementSettings,
+    onSuperResolutionEnabled: (Boolean) -> Unit,
+    onFrameInterpolationEnabled: (Boolean) -> Unit,
+    onSuperResolutionRegion: (EnhancementRegion) -> Unit,
+    onFrameInterpolationRegion: (EnhancementRegion) -> Unit,
+    onSuperResolutionProfile: (SuperResolutionProfile) -> Unit,
+    onSuperResolutionIntensity: (Int) -> Unit,
+    onFrameInterpolationIntensity: (Int) -> Unit,
+    onVfiTarget: (VfiTarget) -> Unit,
+) {
+    AppSectionCard(
+        title = "增强范围",
+        subtitle = "分别控制超分和超帧的覆盖区域、强度与帧率目标",
+    ) {
+        SettingRow(
+            title = "超分",
+            detail = "提升细节清晰度",
+            checked = settings.superResolutionEnabled,
+            onCheckedChange = onSuperResolutionEnabled,
+        )
+        ScopeChoice(
+            label = "处理区域",
+            selected = settings.superResolutionRegion,
+            choices = EnhancementRegion.entries,
+            onSelected = onSuperResolutionRegion,
+        )
+        ScopeChoice(
+            label = "质量档位",
+            selected = settings.superResolutionProfile,
+            choices = SuperResolutionProfile.entries,
+            onSelected = onSuperResolutionProfile,
+        )
+        IntensitySlider(
+            label = "超分强度",
+            value = settings.superResolutionIntensity,
+            enabled = settings.superResolutionEnabled,
+            onValueChange = onSuperResolutionIntensity,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingRow(
+            title = "超帧",
+            detail = "生成中间帧，目标 30 → 60",
+            checked = settings.frameInterpolationEnabled,
+            onCheckedChange = onFrameInterpolationEnabled,
+        )
+        ScopeChoice(
+            label = "处理区域",
+            selected = settings.frameInterpolationRegion,
+            choices = EnhancementRegion.entries,
+            onSelected = onFrameInterpolationRegion,
+        )
+        ScopeChoice(
+            label = "帧率目标",
+            selected = settings.vfiTarget,
+            choices = VfiTarget.entries,
+            onSelected = onVfiTarget,
+        )
+        IntensitySlider(
+            label = "超帧强度",
+            value = settings.frameInterpolationIntensity,
+            enabled = settings.frameInterpolationEnabled && settings.vfiTarget.enabled,
+            onValueChange = onFrameInterpolationIntensity,
+        )
+    }
+}
+
+@Composable
+private fun AppSectionCard(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            subtitle?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun <T> ScopeChoice(
+    label: String,
+    selected: T,
+    choices: List<T>,
+    onSelected: (T) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            choices.forEach { choice ->
+                val choiceLabel = when (choice) {
+                    is EnhancementRegion -> choice.label
+                    is SuperResolutionProfile -> choice.label
+                    is VfiTarget -> choice.label
+                    else -> choice.toString()
+                }
+                FilterChip(
+                    selected = choice == selected,
+                    onClick = { onSelected(choice) },
+                    label = { Text(choiceLabel) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingRow(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun IntensitySlider(
+    label: String,
+    value: Int,
+    enabled: Boolean,
+    onValueChange: (Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            Text("$value%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(
+            value = value.coerceIn(0, 100).toFloat(),
+            onValueChange = { onValueChange(it.roundToInt()) },
+            valueRange = 0f..100f,
+            steps = 9,
+            enabled = enabled,
+        )
     }
 }
 
@@ -261,7 +458,12 @@ private fun BackendCard(
     onImportModel: () -> Unit,
     onImportVfiModel: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("推理策略", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -352,7 +554,12 @@ private fun BackendCard(
 
 @Composable
 private fun PerformanceCard(status: String, onExport: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,

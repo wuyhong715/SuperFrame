@@ -25,7 +25,10 @@ import androidx.core.app.NotificationCompat
 import com.example.superframe.R
 import com.example.superframe.processing.BackendSelector
 import com.example.superframe.processing.BackendState
-import com.example.superframe.processing.EnhancementConfig
+import com.example.superframe.processing.EnhancementRegion
+import com.example.superframe.processing.EnhancementSettings
+import com.example.superframe.processing.SuperResolutionProfile
+import com.example.superframe.processing.VfiTarget
 import com.example.superframe.processing.FramePipeline
 import com.example.superframe.processing.ModelPackStore
 import com.example.superframe.processing.PerformanceSessionMetadata
@@ -72,14 +75,14 @@ class ProjectionService : Service() {
 
         val manager = getSystemService(MediaProjectionManager::class.java)
         projection = manager.getMediaProjection(resultCode, resultData)
-        projection?.let { startProjection(it) } ?: run {
+        projection?.let { startProjection(it, intent) } ?: run {
             FrameHub.stopped("系统拒绝 MediaProjection")
             stopSelf()
         }
         return START_STICKY
     }
 
-    private fun startProjection(mediaProjection: MediaProjection) {
+    private fun startProjection(mediaProjection: MediaProjection, requestIntent: Intent) {
         val metrics = displayMetrics()
         val width = metrics.widthPixels.coerceAtMost(MAX_CAPTURE_WIDTH)
         val height = metrics.heightPixels.coerceAtMost(MAX_CAPTURE_HEIGHT)
@@ -97,6 +100,16 @@ class ProjectionService : Service() {
         // The first frames can arrive while compilation is in progress and are intentionally
         // dropped until the pipeline is ready.
         val callbackHandler = checkNotNull(worker)
+        val enhancementSettings = EnhancementSettings(
+            superResolutionEnabled = requestIntent.getBooleanExtra(EXTRA_SR_ENABLED, true),
+            frameInterpolationEnabled = requestIntent.getBooleanExtra(EXTRA_VFI_ENABLED, true),
+            superResolutionRegion = requestIntent.readEnum(EXTRA_SR_REGION, EnhancementRegion.FULL_FRAME),
+            frameInterpolationRegion = requestIntent.readEnum(EXTRA_VFI_REGION, EnhancementRegion.FULL_FRAME),
+            superResolutionProfile = requestIntent.readEnum(EXTRA_SR_PROFILE, SuperResolutionProfile.BALANCED),
+            superResolutionIntensity = requestIntent.getIntExtra(EXTRA_SR_INTENSITY, 85),
+            frameInterpolationIntensity = requestIntent.getIntExtra(EXTRA_VFI_INTENSITY, 100),
+            vfiTarget = requestIntent.readEnum(EXTRA_VFI_TARGET, VfiTarget.FPS_60),
+        )
         imageReader = createImageReader(width, height, callbackHandler)
         callbackHandler.post {
             val installedModel = ModelPackStore(this).activeModel()
@@ -105,12 +118,7 @@ class ProjectionService : Service() {
             val vfiSelection = VfiBackendSelector(this).select(installedVfiModel)
             pipeline = FramePipeline(
                 backend = selection.backend,
-                config = EnhancementConfig(
-                    superResolution = true,
-                    frameInterpolation = true,
-                    inputWidth = width,
-                    inputHeight = height,
-                ),
+                config = enhancementSettings.toConfig(width, height),
                 interpolationBackend = vfiSelection.backend,
             )
             currentBackendLabel = when {
@@ -275,17 +283,42 @@ class ProjectionService : Service() {
     companion object {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
+        const val EXTRA_SR_ENABLED = "sr_enabled"
+        const val EXTRA_VFI_ENABLED = "vfi_enabled"
+        const val EXTRA_SR_REGION = "sr_region"
+        const val EXTRA_VFI_REGION = "vfi_region"
+        const val EXTRA_SR_PROFILE = "sr_profile"
+        const val EXTRA_SR_INTENSITY = "sr_intensity"
+        const val EXTRA_VFI_INTENSITY = "vfi_intensity"
+        const val EXTRA_VFI_TARGET = "vfi_target"
         private const val NOTIFICATION_ID = 9001
         private const val MAX_CAPTURE_WIDTH = 1920
         private const val MAX_CAPTURE_HEIGHT = 1080
 
-        fun intent(context: Context, resultCode: Int, resultData: Intent): Intent =
+        fun intent(
+            context: Context,
+            resultCode: Int,
+            resultData: Intent,
+            settings: EnhancementSettings = EnhancementSettings(),
+        ): Intent =
             Intent(context, ProjectionService::class.java).apply {
                 putExtra(EXTRA_RESULT_CODE, resultCode)
                 putExtra(EXTRA_RESULT_DATA, resultData)
+                putExtra(EXTRA_SR_ENABLED, settings.superResolutionEnabled)
+                putExtra(EXTRA_VFI_ENABLED, settings.frameInterpolationEnabled)
+                putExtra(EXTRA_SR_REGION, settings.superResolutionRegion.name)
+                putExtra(EXTRA_VFI_REGION, settings.frameInterpolationRegion.name)
+                putExtra(EXTRA_SR_PROFILE, settings.superResolutionProfile.name)
+                putExtra(EXTRA_SR_INTENSITY, settings.superResolutionIntensity)
+                putExtra(EXTRA_VFI_INTENSITY, settings.frameInterpolationIntensity)
+                putExtra(EXTRA_VFI_TARGET, settings.vfiTarget.name)
             }
     }
+
 }
+
+private inline fun <reified T : Enum<T>> Intent.readEnum(key: String, default: T): T =
+    runCatching { enumValueOf<T>(getStringExtra(key).orEmpty()) }.getOrDefault(default)
 
 private fun Image.toBitmap(): Bitmap {
     val plane = planes.first()

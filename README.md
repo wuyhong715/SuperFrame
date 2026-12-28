@@ -54,7 +54,7 @@ VFI 模型选型和接入约束见 [`docs/vfi-model-selection.md`](docs/vfi-mode
 
 可信源仓库、checkpoint 下载方式、镜像校验和转换记录模板见 [`docs/vfi-model-sources.md`](docs/vfi-model-sources.md) 与 [`docs/vfi-conversion.md`](docs/vfi-conversion.md)。可执行的源权重拉取脚本是 [`scripts/pull_vfi_source_models.sh`](scripts/pull_vfi_source_models.sh)。
 
-第一个 Beta 的发布门禁和剩余阻塞项见 [`docs/beta-readiness.md`](docs/beta-readiness.md)。当前构建适合内部技术 Beta，正式对外 Beta 还需要签名产物、真实模型交付和目标旗舰机验证。
+0.1.0 发布门禁和剩余阻塞项见 [`docs/beta-readiness.md`](docs/beta-readiness.md)。当前构建包含浅色 iOS 风格界面和细分增强范围控制，正式对外分发仍需要签名产物、真实模型交付和目标旗舰机验证。
 
 ## 已知边界
 

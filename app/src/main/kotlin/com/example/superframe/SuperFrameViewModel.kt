@@ -17,6 +17,11 @@ import com.example.superframe.processing.VfiModelCatalog
 import com.example.superframe.processing.VfiModelId
 import com.example.superframe.processing.VfiModelPackStore
 import com.example.superframe.processing.VfiModelSpec
+import com.example.superframe.processing.EnhancementSettings
+import com.example.superframe.processing.EnhancementSettingsStore
+import com.example.superframe.processing.EnhancementRegion
+import com.example.superframe.processing.SuperResolutionProfile
+import com.example.superframe.processing.VfiTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +32,7 @@ class SuperFrameViewModel(application: Application) : AndroidViewModel(applicati
     val captureState = FrameHub.state
     private val modelStore = ModelPackStore(application)
     private val vfiModelStore = VfiModelPackStore(application)
+    private val enhancementSettingsStore = EnhancementSettingsStore(application)
     private val _modelStatus = MutableStateFlow(modelStore.status())
     val modelStatus: StateFlow<String> = _modelStatus
     private val _modelDownloadState = MutableStateFlow(ModelDownloadState())
@@ -43,14 +49,53 @@ class SuperFrameViewModel(application: Application) : AndroidViewModel(applicati
         vfiModelStore.activeModel()?.spec ?: VfiModelCatalog.default,
     )
     val selectedVfiModel: StateFlow<VfiModelSpec> = _selectedVfiModel
+    private val _enhancementSettings = MutableStateFlow(enhancementSettingsStore.load())
+    val enhancementSettings: StateFlow<EnhancementSettings> = _enhancementSettings
 
     fun startProjection(resultCode: Int, resultData: Intent) {
         val context = getApplication<Application>()
         ContextCompat.startForegroundService(
             context,
-            ProjectionService.intent(context, resultCode, resultData),
+            ProjectionService.intent(context, resultCode, resultData, _enhancementSettings.value),
         )
     }
+
+    fun setEnhancementSettings(settings: EnhancementSettings) {
+        _enhancementSettings.value = settings
+        enhancementSettingsStore.save(settings)
+    }
+
+    fun setSuperResolutionEnabled(enabled: Boolean) = setEnhancementSettings(
+        _enhancementSettings.value.copy(superResolutionEnabled = enabled),
+    )
+
+    fun setFrameInterpolationEnabled(enabled: Boolean) = setEnhancementSettings(
+        _enhancementSettings.value.copy(frameInterpolationEnabled = enabled),
+    )
+
+    fun setSuperResolutionRegion(region: EnhancementRegion) = setEnhancementSettings(
+        _enhancementSettings.value.copy(superResolutionRegion = region),
+    )
+
+    fun setFrameInterpolationRegion(region: EnhancementRegion) = setEnhancementSettings(
+        _enhancementSettings.value.copy(frameInterpolationRegion = region),
+    )
+
+    fun setSuperResolutionProfile(profile: SuperResolutionProfile) = setEnhancementSettings(
+        _enhancementSettings.value.withProfile(profile),
+    )
+
+    fun setSuperResolutionIntensity(intensity: Int) = setEnhancementSettings(
+        _enhancementSettings.value.copy(superResolutionIntensity = intensity),
+    )
+
+    fun setFrameInterpolationIntensity(intensity: Int) = setEnhancementSettings(
+        _enhancementSettings.value.copy(frameInterpolationIntensity = intensity),
+    )
+
+    fun setVfiTarget(target: VfiTarget) = setEnhancementSettings(
+        _enhancementSettings.value.copy(vfiTarget = target),
+    )
 
     fun stopProjection() {
         getApplication<Application>().stopService(

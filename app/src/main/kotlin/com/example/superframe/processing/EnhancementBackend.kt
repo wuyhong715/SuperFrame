@@ -32,6 +32,10 @@ data class EnhancementConfig(
     val frameInterpolation: Boolean = true,
     val inputWidth: Int = 1280,
     val inputHeight: Int = 720,
+    val superResolutionRegion: EnhancementRegion = EnhancementRegion.FULL_FRAME,
+    val frameInterpolationRegion: EnhancementRegion = EnhancementRegion.FULL_FRAME,
+    val superResolutionIntensity: Int = 85,
+    val frameInterpolationIntensity: Int = 100,
 )
 
 interface EnhancementBackend : AutoCloseable {
@@ -84,11 +88,18 @@ class LiteRtBackend private constructor(
 
     override fun enhance(frame: Bitmap, config: EnhancementConfig): Bitmap {
         if (!config.superResolution) return frame
-        val encoded = preprocessor.encode(frame)
+        val scopedFrame = frame.cropForScope(config.superResolutionRegion)
+        val encoded = preprocessor.encode(scopedFrame)
         inputs.first().writeInt8(encoded.rgb)
         model.run(inputs, outputs)
         val output = outputs.first().readInt8()
-        return preprocessor.decode(output, encoded, frame.width, frame.height)
+        val processed = preprocessor.decode(output, encoded, scopedFrame.width, scopedFrame.height)
+        if (scopedFrame !== frame && !scopedFrame.isRecycled) scopedFrame.recycle()
+        return frame.overlayScoped(
+            processed = processed,
+            region = config.superResolutionRegion,
+            intensity = config.superResolutionIntensity,
+        )
     }
 
     override fun close() {

@@ -43,11 +43,24 @@ class FramePipeline(
         if (!hasMeaningfulDifference(previous, frame)) {
             return listOf(process(frame))
         }
-        val midpoint = runCatching { vfi.interpolate(previous, frame) }.getOrElse {
+        val firstScoped = previous.cropForScope(config.frameInterpolationRegion)
+        val secondScoped = frame.cropForScope(config.frameInterpolationRegion)
+        val interpolatedScoped = runCatching { vfi.interpolate(firstScoped, secondScoped) }.getOrElse {
+            if (firstScoped !== previous && !firstScoped.isRecycled) firstScoped.recycle()
+            if (secondScoped !== frame && !secondScoped.isRecycled) secondScoped.recycle()
             activeInterpolationBackend = null
             vfi.close()
             return listOf(process(frame))
         }
+        if (firstScoped !== previous && !firstScoped.isRecycled) firstScoped.recycle()
+        if (secondScoped !== frame && !secondScoped.isRecycled) secondScoped.recycle()
+        val averaged = averageFrame(previous, frame)
+        val midpoint = averaged.overlayScoped(
+            processed = interpolatedScoped,
+            region = config.frameInterpolationRegion,
+            intensity = config.frameInterpolationIntensity,
+        )
+        if (midpoint !== averaged && !averaged.isRecycled) averaged.recycle()
         return listOf(process(midpoint), process(frame))
     }
 
@@ -72,6 +85,14 @@ class FramePipeline(
             }
         }
         return total.toDouble() / samples >= 2.0
+    }
+
+    private fun averageFrame(first: Bitmap, second: Bitmap): Bitmap {
+        val result = first.copy(Bitmap.Config.ARGB_8888, false)
+        val canvas = android.graphics.Canvas(result)
+        val paint = android.graphics.Paint().apply { alpha = 128 }
+        canvas.drawBitmap(second, null, android.graphics.Rect(0, 0, result.width, result.height), paint)
+        return result
     }
 }
 

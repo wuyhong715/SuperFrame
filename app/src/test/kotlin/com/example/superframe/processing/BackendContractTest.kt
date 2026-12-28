@@ -15,6 +15,28 @@ class BackendContractTest {
         val config = EnhancementConfig()
         assertTrue(config.superResolution)
         assertTrue(config.frameInterpolation)
+        assertEquals(EnhancementRegion.FULL_FRAME, config.superResolutionRegion)
+        assertEquals(EnhancementRegion.FULL_FRAME, config.frameInterpolationRegion)
+    }
+
+    @Test
+    fun settingsCreateIndependentFineGrainedPipelineConfig() {
+        val settings = EnhancementSettings(
+            superResolutionRegion = EnhancementRegion.CENTER_60,
+            frameInterpolationRegion = EnhancementRegion.CENTER_80,
+            superResolutionProfile = SuperResolutionProfile.QUALITY,
+            superResolutionIntensity = 72,
+            frameInterpolationIntensity = 64,
+            vfiTarget = VfiTarget.FPS_30,
+        )
+        val config = settings.toConfig(1920, 1080)
+        assertTrue(config.superResolution)
+        assertTrue(!config.frameInterpolation)
+        assertEquals(EnhancementRegion.CENTER_60, config.superResolutionRegion)
+        assertEquals(EnhancementRegion.CENTER_80, config.frameInterpolationRegion)
+        assertEquals(72, config.superResolutionIntensity)
+        assertEquals(64, config.frameInterpolationIntensity)
+        assertEquals(1920, config.inputWidth)
     }
 
     @Test

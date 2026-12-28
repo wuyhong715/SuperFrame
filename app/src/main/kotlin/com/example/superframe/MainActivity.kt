@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            SuperFrameTheme {
+            SuperFrameTheme(darkTheme = false, dynamicColor = false) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
@@ -41,6 +41,7 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
     val vfiStatus = viewModel.vfiStatus.collectAsStateWithLifecycle().value
     val selectedVfiModel = viewModel.selectedVfiModel.collectAsStateWithLifecycle().value
     val performanceLogStatus = viewModel.performanceLogStatus.collectAsStateWithLifecycle().value
+    val enhancementSettings = viewModel.enhancementSettings.collectAsStateWithLifecycle().value
     val projectionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -73,6 +74,15 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
         selectedVfiModel = selectedVfiModel,
         vfiStatus = vfiStatus,
         onSelectVfiModel = viewModel::selectVfiModel,
+        enhancementSettings = enhancementSettings,
+        onSuperResolutionEnabled = viewModel::setSuperResolutionEnabled,
+        onFrameInterpolationEnabled = viewModel::setFrameInterpolationEnabled,
+        onSuperResolutionRegion = viewModel::setSuperResolutionRegion,
+        onFrameInterpolationRegion = viewModel::setFrameInterpolationRegion,
+        onSuperResolutionProfile = viewModel::setSuperResolutionProfile,
+        onSuperResolutionIntensity = viewModel::setSuperResolutionIntensity,
+        onFrameInterpolationIntensity = viewModel::setFrameInterpolationIntensity,
+        onVfiTarget = viewModel::setVfiTarget,
         onStart = {
             val manager = it.getSystemService(android.media.projection.MediaProjectionManager::class.java)
             projectionLauncher.launch(manager.createScreenCaptureIntent())
