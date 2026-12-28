@@ -41,6 +41,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.superframe.capture.CaptureState
+import com.example.superframe.processing.P0ModelId
+import com.example.superframe.processing.P0ModelSpec
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +51,9 @@ fun MainScreen(
     onStart: (Context) -> Unit,
     onStop: () -> Unit,
     modelStatus: String = "未安装模型包",
+    p0Models: List<P0ModelSpec> = emptyList(),
+    selectedModel: P0ModelSpec? = null,
+    onSelectModel: (P0ModelId) -> Unit = {},
     onImportModel: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -86,7 +91,14 @@ fun MainScreen(
                 onStart = { onStart(context) },
                 onStop = onStop,
             )
-            BackendCard(state, modelStatus, onImportModel)
+            BackendCard(
+                state = state,
+                modelStatus = modelStatus,
+                p0Models = p0Models,
+                selectedModel = selectedModel,
+                onSelectModel = onSelectModel,
+                onImportModel = onImportModel,
+            )
             LimitationsCard()
             Spacer(Modifier.height(20.dp))
         }
@@ -108,7 +120,7 @@ private fun HeroCard(running: Boolean) {
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                "捕获画面只会在本机处理。首版链路支持 NPU 优先、GPU 回退，模型包安装后即可接入 SR/VFI 推理。",
+                "捕获画面只会在本机处理。P0 超分模型支持 NPU 优先、GPU 回退，模型包安装后即可实时增强。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFB7C7D8),
             )
@@ -209,13 +221,33 @@ private fun ControlCard(running: Boolean, onStart: () -> Unit, onStop: () -> Uni
 }
 
 @Composable
-private fun BackendCard(state: CaptureState, modelStatus: String, onImportModel: () -> Unit) {
+private fun BackendCard(
+    state: CaptureState,
+    modelStatus: String,
+    p0Models: List<P0ModelSpec>,
+    selectedModel: P0ModelSpec?,
+    onSelectModel: (P0ModelId) -> Unit,
+    onImportModel: () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("推理策略", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = state.backendLabel == "NPU", onClick = {}, label = { Text("NPU 优先") })
-                FilterChip(selected = state.backendLabel == "GPU", onClick = {}, label = { Text("GPU 回退") })
+                FilterChip(selected = state.backendLabel.startsWith("NPU"), onClick = {}, label = { Text("NPU 优先") })
+                FilterChip(selected = state.backendLabel.startsWith("GPU"), onClick = {}, label = { Text("GPU 回退") })
+            }
+            if (p0Models.isNotEmpty()) {
+                Text("P0 超分模型", style = MaterialTheme.typography.labelLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    p0Models.forEach { model ->
+                        FilterChip(
+                            selected = selectedModel?.id == model.id,
+                            onClick = { onSelectModel(model.id) },
+                            label = { Text(model.displayName) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -226,7 +258,7 @@ private fun BackendCard(state: CaptureState, modelStatus: String, onImportModel:
             }
             HorizontalDivider()
             Text(
-                "当前状态会根据模型包和设备能力自动选择。没有安装模型包时，预览仍可用于验证捕获、旋转和显示链路。",
+                "当前选中的 w8a8 TFLite 模型会按 NPU→GPU 顺序尝试。没有安装模型包时，预览仍可用于验证捕获、旋转和显示链路。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

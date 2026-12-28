@@ -12,17 +12,31 @@ import java.nio.file.StandardCopyOption
  * changing the capture or inference interfaces.
  */
 class ModelPackStore(private val context: Context) {
-    private val directory = File(context.filesDir, "models").apply { mkdirs() }
-    private val modelFile = File(directory, "superframe-sr-vfi.tflite")
+    private val directory = File(context.filesDir, "models/p0").apply { mkdirs() }
+    private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    fun activeModel(): File? = modelFile.takeIf { it.isFile && it.length() > 0L }
+    fun activeModel(): InstalledModel? {
+        val selected = P0ModelCatalog.parse(preferences.getString(KEY_ACTIVE_MODEL, null))
+        val candidate = selected ?: P0ModelCatalog.all.firstOrNull { spec ->
+            File(directory, spec.fileName).isFile
+        }
+        return candidate?.let { spec ->
+            File(directory, spec.fileName).takeIf { it.isFile && it.length() > 0L }
+                ?.let { file -> InstalledModel(spec, file) }
+        }
+    }
 
-    fun status(): String = activeModel()?.let { "已安装 · ${it.length() / 1024 / 1024} MB" }
-        ?: "未安装模型包"
+    fun status(): String = activeModel()?.let { "${it.spec.displayName} · ${it.file.length() / 1024 / 1024} MB" }
+        ?: "未安装 P0 模型包"
 
     /** Installs a user-provided model atomically after an optional SHA-256 check. */
-    fun installFromUri(uri: Uri, expectedSha256: String? = null): File {
-        val temporary = File(directory, "${modelFile.name}.tmp")
+    fun installFromUri(
+        uri: Uri,
+        spec: P0ModelSpec,
+        expectedSha256: String? = null,
+    ): InstalledModel {
+        val target = File(directory, spec.fileName)
+        val temporary = File(directory, "${spec.fileName}.tmp")
         val digest = MessageDigest.getInstance("SHA-256")
         context.contentResolver.openInputStream(uri)?.use { input ->
             temporary.outputStream().use { output ->
@@ -44,17 +58,30 @@ class ModelPackStore(private val context: Context) {
         runCatching {
             Files.move(
                 temporary.toPath(),
-                modelFile.toPath(),
+                target.toPath(),
                 StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING,
             )
         }.recoverCatching {
             Files.move(
                 temporary.toPath(),
-                modelFile.toPath(),
+                target.toPath(),
                 StandardCopyOption.REPLACE_EXISTING,
             )
         }.getOrElse { throw IllegalStateException("模型文件替换失败", it) }
-        return modelFile
+        preferences.edit().putString(KEY_ACTIVE_MODEL, spec.id.value).apply()
+        return InstalledModel(spec, target)
+    }
+
+    fun selectModel(spec: P0ModelSpec): Boolean {
+        val file = File(directory, spec.fileName)
+        if (!file.isFile || file.length() <= 0L) return false
+        preferences.edit().putString(KEY_ACTIVE_MODEL, spec.id.value).apply()
+        return true
+    }
+
+    companion object {
+        private const val PREFERENCES_NAME = "superframe_models"
+        private const val KEY_ACTIVE_MODEL = "active_p0_model"
     }
 }

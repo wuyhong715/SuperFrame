@@ -67,10 +67,10 @@ QAI_HUB_INFERENCE_OPTIONS=' --compute_unit gpu' \
   ./scripts/qaihub_validate.sh "<device name>"
 ```
 
-脚本会等待 job 完成，并输出 job 状态及 profiling 结果。记录 job ID、设备、OS、运行时、总延迟和每层热点，回填到 P0 设备矩阵。后续接入真实 SR/VFI 模型时，将 `QAI_HUB_MODEL` 指向对应的 `.tflite` 文件即可：
+脚本会等待 job 完成，并输出 job 状态及 profiling 结果。记录 job ID、设备、OS、运行时、总延迟和每层热点，回填到 P0 设备矩阵。验证 P0 QuickSRNetLarge 时，将 `QAI_HUB_MODEL` 指向已下载的 w8a8 `.tflite` 文件：
 
 ```bash
-QAI_HUB_MODEL=models/superframe-sr-vfi.tflite \
+QAI_HUB_MODEL=models/qaihub/v0.70.0/quicksrnetlarge/tflite/w8a8/quicksrnetlarge-tflite-w8a8/quicksrnetlarge.tflite \
   ./scripts/qaihub_validate.sh "<device name>"
 ```
 
@@ -79,7 +79,7 @@ QAI_HUB_MODEL=models/superframe-sr-vfi.tflite \
 - AI Hub job 成功只证明模型可在托管设备和所选运行时执行
 - 它不代表 MediaProjection 捕获、音画同步或 30→60 帧调度已经通过
 - 本项目仍需在实体旗舰机上用 APK 测量端到端帧耗时、温升、功耗和丢帧率
-- `LiteRtBackend` 仍需冻结真实 SR/VFI 的输入输出张量契约后，才会把模型输出重建为预览帧
+- 当前 APK 已冻结 P0 SR 的输入输出张量契约。30→60 插帧仍需独立 VFI 模型和帧队列
 
 ## 首次旗舰设备结果
 

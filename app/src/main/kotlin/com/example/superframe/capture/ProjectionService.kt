@@ -78,25 +78,32 @@ class ProjectionService : Service() {
         workerThread = HandlerThread("superframe-capture").also { it.start() }
         worker = Handler(workerThread!!.looper)
         imageReader = ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2)
-        val model = ModelPackStore(this).activeModel()
-        val selection = BackendSelector(this).select(model)
-        pipeline = FramePipeline(
-            backend = selection.backend,
-            config = EnhancementConfig(
-                superResolution = true,
-                frameInterpolation = true,
-                inputWidth = width,
-                inputHeight = height,
-            ),
-        )
-        val backendLabel = if (selection.backend.availability.state == BackendState.MODEL_MISSING) {
-            "NPU→GPU"
-        } else {
-            selection.backend.kind.label
-        }
-        FrameHub.started("$backendLabel · ${selection.backend.availability.detail}")
+        var backendLabel = "NPU→GPU"
 
+        // Model compilation, warm-up, inference and close all stay on this one handler thread.
+        // The first frames can arrive while compilation is in progress and are intentionally
+        // dropped until the pipeline is ready.
         val callbackHandler = checkNotNull(worker)
+        callbackHandler.post {
+            val installedModel = ModelPackStore(this).activeModel()
+            val selection = BackendSelector(this).select(installedModel)
+            pipeline = FramePipeline(
+                backend = selection.backend,
+                config = EnhancementConfig(
+                    superResolution = true,
+                    frameInterpolation = true,
+                    inputWidth = width,
+                    inputHeight = height,
+                ),
+            )
+            backendLabel = when {
+                installedModel == null -> "NPU→GPU"
+                selection.backend.availability.state == BackendState.MODEL_MISSING -> "NPU→GPU"
+                else -> "${selection.backend.kind.label} · ${installedModel.spec.displayName.substringBefore(" · ")}"
+            }
+            FrameHub.started("$backendLabel · ${selection.backend.availability.detail}")
+        }
+
         imageReader?.setOnImageAvailableListener({ reader ->
             reader.acquireLatestImage()?.use { image ->
                 val bitmap = image.toBitmap()
@@ -161,8 +168,9 @@ class ProjectionService : Service() {
         virtualDisplay = null
         imageReader?.close()
         imageReader = null
-        pipeline?.close()
+        val pipelineToClose = pipeline
         pipeline = null
+        worker?.post { pipelineToClose?.close() }
         projection?.stop()
         projection = null
         workerThread?.quitSafely()

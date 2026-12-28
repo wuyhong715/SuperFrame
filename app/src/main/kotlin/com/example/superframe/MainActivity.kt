@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
 private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
     val captureState = viewModel.captureState.collectAsStateWithLifecycle().value
     val modelStatus = viewModel.modelStatus.collectAsStateWithLifecycle().value
+    val selectedModel = viewModel.selectedModel.collectAsStateWithLifecycle().value
     val projectionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -53,11 +54,14 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
     MainScreen(
         state = captureState,
         modelStatus = modelStatus,
+        p0Models = viewModel.p0Models,
+        selectedModel = selectedModel,
+        onSelectModel = viewModel::selectModel,
         onStart = {
             val manager = it.getSystemService(android.media.projection.MediaProjectionManager::class.java)
             projectionLauncher.launch(manager.createScreenCaptureIntent())
         },
         onStop = viewModel::stopProjection,
-        onImportModel = { modelLauncher.launch(arrayOf("*/*")) },
+        onImportModel = { modelLauncher.launch(arrayOf("application/octet-stream", "application/tflite", "*/*")) },
     )
 }

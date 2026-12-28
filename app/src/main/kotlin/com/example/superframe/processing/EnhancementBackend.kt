@@ -5,8 +5,7 @@ import android.graphics.Bitmap
 import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
 import com.google.ai.edge.litert.Environment
-import com.google.ai.edge.litert.LiteRtException
-import java.io.File
+import com.google.ai.edge.litert.TensorBuffer
 
 /** The two product-facing acceleration modes. CPU is kept only as an emergency diagnostic path. */
 enum class BackendKind(val label: String) {
@@ -58,16 +57,38 @@ class IdentityBackend(
 class LiteRtBackend private constructor(
     override val kind: BackendKind,
     private val model: CompiledModel,
+    private val modelSpec: P0ModelSpec,
+    private val inputs: List<TensorBuffer>,
+    private val outputs: List<TensorBuffer>,
     override val availability: BackendAvailability,
 ) : EnhancementBackend {
-    private val inputs = model.createInputBuffers()
-    private val outputs = model.createOutputBuffers()
+    private val preprocessor = SrBitmapPreprocessor(modelSpec)
+
+    init {
+        try {
+            // Compile and execute once before the first captured frame. This moves graph setup out
+            // of the preview's first-frame latency while keeping buffers confined to the capture
+            // thread.
+            val warmup = ByteArray(modelSpec.inputSize * modelSpec.inputSize * 3)
+            inputs.first().writeInt8(warmup)
+            model.run(inputs, outputs)
+            val warmupOutput = outputs.first().readInt8()
+            check(warmupOutput.size == modelSpec.outputSize * modelSpec.outputSize * 3) {
+                "${modelSpec.displayName} 输出张量大小不匹配"
+            }
+        } catch (error: Throwable) {
+            close()
+            throw error
+        }
+    }
 
     override fun enhance(frame: Bitmap, config: EnhancementConfig): Bitmap {
-        // Model packs are deliberately external to the APK. This path is the integration point
-        // for the validated SR/VFI model contract and currently preserves the captured frame.
-        // Keeping the session alive here avoids re-compiling NPU/GPU graphs for every frame.
-        return frame
+        if (!config.superResolution) return frame
+        val encoded = preprocessor.encode(frame)
+        inputs.first().writeInt8(encoded.rgb)
+        model.run(inputs, outputs)
+        val output = outputs.first().readInt8()
+        return preprocessor.decode(output, encoded, frame.width, frame.height)
     }
 
     override fun close() {
@@ -81,7 +102,7 @@ class LiteRtBackend private constructor(
         fun open(
             context: Context,
             kind: BackendKind,
-            modelFile: File,
+            installedModel: InstalledModel,
         ): Result<LiteRtBackend> {
             val accelerator = when (kind) {
                 BackendKind.NPU -> Accelerator.NPU
@@ -90,16 +111,29 @@ class LiteRtBackend private constructor(
             }
             return runCatching {
                 val options = CompiledModel.Options(accelerator)
-                val model = CompiledModel.create(modelFile.absolutePath, options, environment)
-                LiteRtBackend(
-                    kind = kind,
-                    model = model,
-                    availability = BackendAvailability(
+                val compiledModel = CompiledModel.create(installedModel.file.absolutePath, options, environment)
+                val inputs = mutableListOf<TensorBuffer>()
+                val outputs = mutableListOf<TensorBuffer>()
+                try {
+                    inputs += compiledModel.createInputBuffers()
+                    outputs += compiledModel.createOutputBuffers()
+                    LiteRtBackend(
                         kind = kind,
-                        state = BackendState.READY,
-                        detail = "LiteRT 图已编译",
-                    ),
-                )
+                        model = compiledModel,
+                        modelSpec = installedModel.spec,
+                        inputs = inputs,
+                        outputs = outputs,
+                        availability = BackendAvailability(
+                            kind = kind,
+                            state = BackendState.READY,
+                            detail = "LiteRT ${installedModel.spec.displayName} 图已编译",
+                        ),
+                    )
+                } catch (error: Throwable) {
+                    (inputs + outputs).forEach { it.close() }
+                    compiledModel.close()
+                    throw error
+                }
             }.recoverCatching { error ->
                 throw LiteRtBackendException(kind, error)
             }
@@ -113,15 +147,15 @@ class LiteRtBackendException(
 ) : RuntimeException("${backendKind.label} 后端不可用: ${cause.message ?: cause::class.simpleName}", cause)
 
 class BackendSelector(private val context: Context) {
-    fun select(modelFile: File?): Selection {
-        if (modelFile == null || !modelFile.isFile) {
+    fun select(installedModel: InstalledModel?): Selection {
+        if (installedModel == null || !installedModel.file.isFile) {
             return Selection(
                 backend = IdentityBackend(
                     kind = BackendKind.GPU,
                     availability = BackendAvailability(
                         kind = BackendKind.GPU,
                         state = BackendState.MODEL_MISSING,
-                        detail = "等待下载 SR/VFI 模型包",
+                        detail = "等待导入 P0 SR 模型包",
                     ),
                 ),
                 attempts = listOf(
@@ -133,7 +167,7 @@ class BackendSelector(private val context: Context) {
 
         val attempts = mutableListOf<BackendAvailability>()
         for (kind in preferredBackends) {
-            val result = LiteRtBackend.open(context, kind, modelFile)
+            val result = LiteRtBackend.open(context, kind, installedModel)
             result.onSuccess { backend ->
                 attempts += backend.availability
                 return Selection(backend, attempts.toList())

@@ -12,7 +12,7 @@
 
 ## 模型包
 
-模型包通过系统文件选择器导入到应用私有目录。`ModelPackStore.installFromUri` 先写临时文件，再原子替换正式文件，可选 SHA-256 校验。当前默认文件名为 `superframe-sr-vfi.tflite`。模型输入尺寸、归一化、输出布局和 SR/VFI 时间戳契约冻结后，再补充 `LiteRtBackend.enhance` 的张量预处理和输出重建。
+模型包通过系统文件选择器按 P0 型号导入到应用私有目录。`ModelPackStore.installFromUri` 先写临时文件，再原子替换正式文件，可选 SHA-256 校验。文件位于 `filesDir/models/p0/`，当前支持 QuickSRNetLarge、QuickSRNetMedium、QuickSRNetSmall 和 XLSR 的 w8a8 TFLite 资产。`SrBitmapPreprocessor` 将捕获帧 letterbox 到 RGB uint8 `[1,128,128,3]`，并将 RGB uint8 `[1,512,512,3]` 输出裁剪后缩放回预览尺寸。
 
 ## 生命周期和安全
 
@@ -24,8 +24,8 @@
 
 ## 后续实现顺序
 
-1. 在 Qualcomm 旗舰机导入已验证的轻量 SR/VFI 模型，测量 NPU 与 GPU 延迟
-2. 将 `FramePipeline` 的 identity 路径替换为真实 SR/VFI 张量处理
-3. 加入独立的帧时钟和 30→60 插帧队列
+1. 在 Qualcomm 旗舰机导入已验证的 P0 SR 模型，测量 NPU 与 GPU 的端到端延迟
+2. 接入独立 VFI 模型和 30→60 帧队列。AI Hub 0.70.0 的超分目录不包含可直接复用的 VFI 模型
+3. 优化独立的帧时钟和 30→60 插帧队列，加入丢帧与温控降级策略
 4. 使用 MediaCodec 编码短片并复用同一处理帧
 5. 接入 AudioPlaybackCapture 的可用性检查和音画同步校正
