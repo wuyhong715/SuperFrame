@@ -58,6 +58,13 @@ sha256sum models/vdsr_256_fp16.tflite
 ./scripts/qaihub_validate.sh "<list-devices 输出中的设备名称>"
 ```
 
+脚本默认使用 NPU。需要 GPU 对照时，可以通过环境变量覆盖推理选项：
+
+```bash
+QAI_HUB_INFERENCE_OPTIONS=' --compute_unit gpu' \
+  ./scripts/qaihub_validate.sh "<device name>"
+```
+
 脚本会等待 job 完成，并输出 job 状态及 profiling 结果。记录 job ID、设备、OS、运行时、总延迟和每层热点，回填到 P0 设备矩阵。后续接入真实 SR/VFI 模型时，将 `QAI_HUB_MODEL` 指向对应的 `.tflite` 文件即可：
 
 ```bash
@@ -71,3 +78,19 @@ QAI_HUB_MODEL=models/superframe-sr-vfi.tflite \
 - 它不代表 MediaProjection 捕获、音画同步或 30→60 帧调度已经通过
 - 本项目仍需在实体旗舰机上用 APK 测量端到端帧耗时、温升、功耗和丢帧率
 - `LiteRtBackend` 仍需冻结真实 SR/VFI 的输入输出张量契约后，才会把模型输出重建为预览帧
+
+## 首次旗舰设备结果
+
+2026-12-28 在 Samsung Galaxy S24 Ultra、Android 14、Snapdragon 8 Gen 3 上完成了同一 VDSR FP16 模型的 NPU 与 GPU profiling。两个 job 都使用随机输入，仅用于验证模型编译、运行时和设备性能。
+
+| 后端 | Job ID | 层分布 | 估算推理时间 | Warm load | 峰值内存 |
+| --- | --- | --- | ---: | ---: | ---: |
+| NPU | `jp28xw34p` | NPU 41 层 | 5.895 ms | 171.654 ms | 174.76 MiB |
+| GPU | `jp0y4jk6g` | GPU 41 层 | 45.181 ms | 92.153 ms | 115.62 MiB |
+
+本次样本中 NPU 推理约为 GPU 的 7.66 倍。这个结果适用于当前 VDSR 图和 AI Hub 托管设备，不能直接等同于最终 SR/VFI 模型的端到端帧率。VDSR 只处理单帧亮度通道，30→60 插帧仍需独立的 VFI 模型和帧队列验证。
+
+Job 页面如下：
+
+- https://workbench.aihub.qualcomm.com/jobs/jp28xw34p/
+- https://workbench.aihub.qualcomm.com/jobs/jp0y4jk6g/

@@ -5,6 +5,7 @@ project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cli="${QAI_HUB_CLI:-${project_root}/.qaihub-venv/bin/qai-hub}"
 model="${QAI_HUB_MODEL:-${project_root}/models/vdsr_256_fp16.tflite}"
 device="${1:-}"
+inference_options="${QAI_HUB_INFERENCE_OPTIONS:- --compute_unit npu}"
 
 if [[ ! -x "${cli}" ]]; then
   echo "qai-hub CLI not found at ${cli}" >&2
@@ -37,5 +38,6 @@ echo "Submitting profiling inference job for ${device}"
 "${cli}" submit-inference-job \
   --model "${model}" \
   --device "${device}" \
+  --inference_options "${inference_options}" \
   --profiling \
   --wait
