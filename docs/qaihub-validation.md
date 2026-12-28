@@ -1,0 +1,73 @@
+# Qualcomm AI Hub 设备验证
+
+本项目使用 Qualcomm AI Hub CLI 做模型级设备验证。AI Hub 的托管设备由 Qualcomm 维护，CLI 提交的是 inference/profile job，不会直接控制本地 Android 手机。真实手机上的 MediaProjection、LiteRT NPU→GPU 后端和持续帧率测试仍需后续用 APK 和 ADB 单独执行。
+
+## 安装
+
+项目根目录下的隔离环境已经准备好。重新创建环境时运行：
+
+```bash
+cd SuperFrame
+python3 -m venv .qaihub-venv
+.qaihub-venv/bin/python -m pip install --upgrade pip
+.qaihub-venv/bin/python -m pip install qai-hub
+```
+
+CLI 入口是 `.qaihub-venv/bin/qai-hub`。虚拟环境已被 `.gitignore` 忽略。
+
+## 配置认证
+
+在 Qualcomm AI Hub 账户设置页面创建 API token。令牌只写入当前用户的 `~/.qai_hub/client.ini`，不要写入仓库、脚本或 Gradle 配置：
+
+```bash
+export QAI_HUB_API_TOKEN='paste-token-in-this-shell-only'
+cd SuperFrame
+.qaihub-venv/bin/qai-hub configure --api_token "$QAI_HUB_API_TOKEN"
+unset QAI_HUB_API_TOKEN
+```
+
+## 列出设备
+
+```bash
+.qaihub-venv/bin/qai-hub list-devices
+```
+
+首轮建议选择 Qualcomm 旗舰 Android 设备，并记录设备名称和 OS 版本。AI Hub 设备名称以 `list-devices` 的实际输出为准。
+
+## 提交超分模型验证
+
+仓库不提交二进制权重。下面的公开 VDSR LiteRT 模型用于验证 CLI 链路，下载地址和哈希如下：
+
+```bash
+mkdir -p models
+curl -L --fail -o models/vdsr_256_fp16.tflite \
+  https://huggingface.co/mlboydaisuke/vdsr-litert/resolve/main/vdsr_256_fp16.tflite
+sha256sum models/vdsr_256_fp16.tflite
+# a80acd9b89919c1ac6e7a72121fe42288f6072de8e5fd40bbadfdd7dfc2ad7ae
+```
+
+先只列设备：
+
+```bash
+./scripts/qaihub_validate.sh
+```
+
+选定设备后提交 profiling inference job。省略 `--inputs` 时，CLI 会使用随机输入并开启 profiling，适合先验证模型编译、运行时和设备延迟：
+
+```bash
+./scripts/qaihub_validate.sh "<list-devices 输出中的设备名称>"
+```
+
+脚本会等待 job 完成，并输出 job 状态及 profiling 结果。记录 job ID、设备、OS、运行时、总延迟和每层热点，回填到 P0 设备矩阵。后续接入真实 SR/VFI 模型时，将 `QAI_HUB_MODEL` 指向对应的 `.tflite` 文件即可：
+
+```bash
+QAI_HUB_MODEL=models/superframe-sr-vfi.tflite \
+  ./scripts/qaihub_validate.sh "<device name>"
+```
+
+## 结果解释
+
+- AI Hub job 成功只证明模型可在托管设备和所选运行时执行
+- 它不代表 MediaProjection 捕获、音画同步或 30→60 帧调度已经通过
+- 本项目仍需在实体旗舰机上用 APK 测量端到端帧耗时、温升、功耗和丢帧率
+- `LiteRtBackend` 仍需冻结真实 SR/VFI 的输入输出张量契约后，才会把模型输出重建为预览帧

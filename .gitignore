@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+.qaihub-venv/
+models/*.tflite
