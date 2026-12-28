@@ -33,6 +33,16 @@ class BackendContractTest {
     }
 
     @Test
+    fun p0DownloadCatalogPinsHttpsArchivesAndExpectedEntries() {
+        P0ModelCatalog.all.forEach { model ->
+            val download = P0ModelDownloadCatalog.get(model.id)
+            assertTrue(download.url.startsWith("https://"))
+            assertEquals(64, download.archiveSha256.length)
+            assertTrue(download.archiveEntry.endsWith("/${model.fileName}"))
+        }
+    }
+
+    @Test
     fun vfiCatalogContainsRequestedModelsWithAnvilFriendlyContracts() {
         assertEquals(
             listOf(VfiModelId.RIFE_V46, VfiModelId.RIFE_V422_LITE, VfiModelId.IFRNET_S),

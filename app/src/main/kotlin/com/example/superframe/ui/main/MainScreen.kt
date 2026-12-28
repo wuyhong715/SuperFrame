@@ -23,6 +23,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.example.superframe.capture.CaptureState
 import com.example.superframe.processing.P0ModelId
 import com.example.superframe.processing.P0ModelSpec
+import com.example.superframe.ModelDownloadState
 import com.example.superframe.processing.VfiModelId
 import com.example.superframe.processing.VfiModelSpec
 
@@ -56,12 +58,16 @@ fun MainScreen(
     p0Models: List<P0ModelSpec> = emptyList(),
     selectedModel: P0ModelSpec? = null,
     onSelectModel: (P0ModelId) -> Unit = {},
+    modelDownloadState: ModelDownloadState = ModelDownloadState(),
+    onDownloadModel: () -> Unit = {},
     vfiModels: List<VfiModelSpec> = emptyList(),
     selectedVfiModel: VfiModelSpec? = null,
     vfiStatus: String = "未安装 VFI 部署包",
     onSelectVfiModel: (VfiModelId) -> Unit = {},
     onImportModel: () -> Unit = {},
     onImportVfiModel: () -> Unit = {},
+    performanceLogStatus: String = "暂无性能日志",
+    onExportPerformanceLog: () -> Unit = {},
 ) {
     val context = LocalContext.current
     Scaffold(
@@ -104,12 +110,18 @@ fun MainScreen(
                 p0Models = p0Models,
                 selectedModel = selectedModel,
                 onSelectModel = onSelectModel,
+                modelDownloadState = modelDownloadState,
+                onDownloadModel = onDownloadModel,
                 vfiModels = vfiModels,
                 selectedVfiModel = selectedVfiModel,
                 vfiStatus = vfiStatus,
                 onSelectVfiModel = onSelectVfiModel,
                 onImportModel = onImportModel,
                 onImportVfiModel = onImportVfiModel,
+            )
+            PerformanceCard(
+                status = performanceLogStatus,
+                onExport = onExportPerformanceLog,
             )
             LimitationsCard()
             Spacer(Modifier.height(20.dp))
@@ -239,6 +251,8 @@ private fun BackendCard(
     p0Models: List<P0ModelSpec>,
     selectedModel: P0ModelSpec?,
     onSelectModel: (P0ModelId) -> Unit,
+    modelDownloadState: ModelDownloadState,
+    onDownloadModel: () -> Unit,
     vfiModels: List<VfiModelSpec>,
     selectedVfiModel: VfiModelSpec?,
     vfiStatus: String,
@@ -297,7 +311,25 @@ private fun BackendCard(
                     Text("模型包", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(modelStatus, style = MaterialTheme.typography.bodyMedium)
                 }
-                OutlinedButton(onClick = onImportModel) { Text("导入") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onDownloadModel,
+                        enabled = !modelDownloadState.downloading,
+                    ) {
+                        Text(if (modelDownloadState.downloading) "下载中" else "下载")
+                    }
+                    OutlinedButton(onClick = onImportModel) { Text("导入") }
+                }
+            }
+            if (modelDownloadState.message.isNotBlank()) {
+                modelDownloadState.progress?.let { progress ->
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                }
+                Text(
+                    modelDownloadState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             HorizontalDivider()
             Text(
@@ -305,6 +337,28 @@ private fun BackendCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun PerformanceCard(status: String, onExport: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("性能日志", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "记录后端、模型、推理耗时、内存和热状态",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(status, style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedButton(onClick = onExport) { Text("导出 CSV") }
         }
     }
 }

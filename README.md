@@ -13,10 +13,12 @@
 - LiteRT 预处理固定为 RGB uint8 `[1,128,128,3]`，输出为 RGB uint8 `[1,512,512,3]`
 - VFI 已接入双帧管线，支持 RIFE v4.6、RIFE v4.22-lite 和 IFRNet-S ANVIL 风格 INT8 残差部署包
 - VFI 先用 Vulkan compute 做双帧缩放与 RGBA→RGB 打包，再按 NPU→GPU 顺序运行 LiteRT。IFRNet-S 的部署输出是 NPU INT8 残差，基准帧合成留在 Kotlin 侧
+- P0 模型支持应用内 HTTPS 下载，下载包固定 SHA-256 并在安装前校验 TFLite `TFL3` 标识
+- 捕获会话记录 CSV 性能日志，包含模型、后端、推理耗时、内存 PSS、热状态和窗口尺寸，可从应用内导出
 - 未安装模型时进入原始帧演示模式，用于验证授权、捕获、旋转和回显链路
 - 单元测试验证后端优先级、P0 模型目录和默认能力，Compose 仪器测试验证首屏控件
 
-P0 模型通过系统文件选择器按需导入。应用会把模型写入临时文件后原子替换，并记录当前选中的型号。LiteRT 会话在捕获线程创建、warm-up、推理和关闭，输入输出 buffer 在会话内复用。
+P0 模型可以通过应用内 HTTPS 下载，也可以通过系统文件选择器导入。应用会把模型写入临时文件后原子替换，并记录当前选中的型号。LiteRT 会话在捕获线程创建、warm-up、推理和关闭，输入输出 buffer 在会话内复用。
 
 ## 构建
 
@@ -38,7 +40,7 @@ adb shell monkey -p com.example.superframe 1
 
 ## 模型接入点
 
-`processing/EnhancementBackend.kt` 提供 `BackendSelector` 和 `EnhancementBackend`。选择顺序固定为 NPU、GPU。模型包下载器可把经过签名和哈希校验的 `.tflite` 文件写入以下路径：
+`processing/EnhancementBackend.kt` 提供 `BackendSelector` 和 `EnhancementBackend`。选择顺序固定为 NPU、GPU。模型下载器从 Qualcomm AI Hub Models 0.70.0 的固定 HTTPS 地址下载 zip，校验 SHA-256 后只提取预期的 `.tflite` 文件并写入以下路径：
 
 ```text
 /data/data/com.example.superframe/files/models/p0/quicksrnetlarge.tflite
@@ -58,6 +60,7 @@ VFI 模型选型和接入约束见 [`docs/vfi-model-selection.md`](docs/vfi-mode
 - MediaProjection 结果只能在本应用窗口回显，无法透明替换其他应用的原始 Surface
 - NPU delegate 依赖芯片厂商和模型算子覆盖，非 Qualcomm 设备会先进入 GPU 探测
 - 模型权重按需导入，不打包进 APK。VFI 需要经过固定 shape、NHWC、W8A8 转换，原始 checkpoint 不可直接使用
+- P0 下载依赖网络，VFI 目前仍需导入经过转换的部署包
 - 短片编码导出和音频回放捕获将在当前帧管线之上接入 MediaCodec
 - 实体旗舰机上的持续帧率、温升、功耗和 NPU 兼容性仍需 P0 设备矩阵验证
 

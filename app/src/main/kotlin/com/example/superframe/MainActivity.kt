@@ -37,8 +37,10 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
     val captureState = viewModel.captureState.collectAsStateWithLifecycle().value
     val modelStatus = viewModel.modelStatus.collectAsStateWithLifecycle().value
     val selectedModel = viewModel.selectedModel.collectAsStateWithLifecycle().value
+    val modelDownloadState = viewModel.modelDownloadState.collectAsStateWithLifecycle().value
     val vfiStatus = viewModel.vfiStatus.collectAsStateWithLifecycle().value
     val selectedVfiModel = viewModel.selectedVfiModel.collectAsStateWithLifecycle().value
+    val performanceLogStatus = viewModel.performanceLogStatus.collectAsStateWithLifecycle().value
     val projectionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -55,6 +57,9 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
     val vfiModelLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(viewModel::installVfiModel) }
+    val performanceLogLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri -> uri?.let(viewModel::exportPerformanceLog) }
 
     MainScreen(
         state = captureState,
@@ -62,6 +67,8 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
         p0Models = viewModel.p0Models,
         selectedModel = selectedModel,
         onSelectModel = viewModel::selectModel,
+        modelDownloadState = modelDownloadState,
+        onDownloadModel = viewModel::downloadSelectedModel,
         vfiModels = viewModel.vfiModels,
         selectedVfiModel = selectedVfiModel,
         vfiStatus = vfiStatus,
@@ -73,5 +80,7 @@ private fun SuperFrameApp(viewModel: SuperFrameViewModel = viewModel()) {
         onStop = viewModel::stopProjection,
         onImportModel = { modelLauncher.launch(arrayOf("application/octet-stream", "application/tflite", "*/*")) },
         onImportVfiModel = { vfiModelLauncher.launch(arrayOf("application/octet-stream", "application/tflite", "*/*")) },
+        performanceLogStatus = performanceLogStatus,
+        onExportPerformanceLog = { performanceLogLauncher.launch("superframe-performance.csv") },
     )
 }

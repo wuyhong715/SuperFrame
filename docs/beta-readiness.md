@@ -26,9 +26,9 @@
 
    当前产物是 `app-release-unsigned.apk`。它不能作为测试人员的安装包，也不能上传到 Play Console。需要配置独立的 Beta keystore 或 Play App Signing，并在 CI 中通过环境变量注入，不要把密码和 keystore 提交到仓库。
 
-2. **没有默认模型交付机制**
+2. **VFI 模型仍没有交付机制**
 
-   APK 不包含 QuickSRNetLarge，也没有网络下载器。首次启动时没有 P0 模型会进入原始帧演示模式。内部 Beta 可以通过文件选择器手动导入 `quicksrnetlarge.tflite`，对外 Beta 需要受控模型下载、版本清单、SHA-256 和失败重试体验。
+   P0 QuickSRNet 系列已经提供应用内 HTTPS 下载、固定 URL、SHA-256 和临时文件原子替换。APK 不包含模型，首次启动仍需要下载或导入 P0 模型。RIFE 和 IFRNet-S 的真实部署包没有公开下载地址，仍需受控模型交付。
 
 3. **没有真实设备闭环**
 
@@ -38,7 +38,7 @@
 
 1. RIFE v4.6、RIFE v4.22-lite 和 IFRNet-S 的真实 LiteRT 部署包还没有进入模型交付目录。当前代码只提供固定 shape、W8A8 和 ANVIL residual 契约。
 2. 短片录制和导出尚未实现。当前版本只支持本 App 内实时预览。
-3. 没有自动崩溃收集、性能日志和用户反馈入口。内部 Beta 至少需要可导出的设备、模型、后端和延迟日志。
+3. 已提供可导出的 CSV 性能日志，但还没有自动崩溃收集和用户反馈入口。内部 Beta 至少需要收集设备、模型、后端和延迟日志。
 4. 没有完成第三方模型、Qualcomm runtime 和模型再分发许可审查。
 5. Beta 版本已经标记为 `versionName 0.1.0-beta01`。正式发布前仍需确认 `versionCode` 没有与现有分发渠道冲突。
 

@@ -18,6 +18,8 @@
 
 VFI 部署包位于 `filesDir/models/vfi/`。三个固定文件名分别对应 RIFE v4.6、RIFE v4.22-lite 和 IFRNet-S。输入是两帧拼接的 RGB uint8 `[1,256,448,6]`。RIFE 输出 midpoint frame，IFRNet-S ANVIL 变体输出 INT8 residual，由 Kotlin 侧与两帧均值合成。模型必须是带 `TFL3` 标识的 LiteRT FlatBuffer，原始 `.pkl` 和 checkpoint 会在导入时拒绝。
 
+P0 下载器从固定的 Qualcomm AI Hub HTTPS zip 地址下载并校验 SHA-256，只提取预期的模型条目。每次捕获会话在 `filesDir/performance/` 生成 CSV，记录后端、模型、窗口尺寸、帧号、推理耗时、内存 PSS 和系统热状态。用户可以在主界面将最近日志复制到系统文件选择器指定的位置。
+
 ## 生命周期和安全
 
 - 用户每次主动触发捕获授权

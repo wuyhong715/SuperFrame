@@ -28,6 +28,8 @@ import com.example.superframe.processing.BackendState
 import com.example.superframe.processing.EnhancementConfig
 import com.example.superframe.processing.FramePipeline
 import com.example.superframe.processing.ModelPackStore
+import com.example.superframe.processing.PerformanceSessionMetadata
+import com.example.superframe.processing.PerformanceLogStore
 import com.example.superframe.processing.VfiBackendSelector
 import com.example.superframe.processing.VfiModelPackStore
 
@@ -43,6 +45,8 @@ class ProjectionService : Service() {
     private var captureHeight = 0
     private var captureDensity = 0
     private var currentBackendLabel = "NPU→GPU"
+    private var captureFrameCount = 0L
+    private var performanceLog: PerformanceLogStore? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null) return START_NOT_STICKY
@@ -83,6 +87,7 @@ class ProjectionService : Service() {
         captureWidth = width
         captureHeight = height
         captureDensity = density
+        captureFrameCount = 0L
 
         workerThread = HandlerThread("superframe-capture").also { it.start() }
         worker = Handler(workerThread!!.looper)
@@ -116,6 +121,18 @@ class ProjectionService : Service() {
             if (vfiSelection.backend != null) {
                 currentBackendLabel += " + VFI ${vfiSelection.backend.kind.label}"
             }
+            performanceLog = PerformanceLogStore(this)
+            performanceLog?.startSession(
+                PerformanceSessionMetadata(
+                    captureWidth = width,
+                    captureHeight = height,
+                    srModel = installedModel?.spec?.displayName ?: "未安装",
+                    srBackend = selection.backend.kind.label,
+                    vfiModel = installedVfiModel?.spec?.displayName ?: "未安装",
+                    vfiBackend = vfiSelection.backend?.kind?.label ?: "未启用",
+                    usesVulkan = vfiSelection.backend?.availability?.detail?.contains("Vulkan") == true,
+                ),
+            )
             FrameHub.started("$currentBackendLabel · ${selection.backend.availability.detail}")
         }
 
@@ -137,6 +154,7 @@ class ProjectionService : Service() {
                             captureWidth = width
                             captureHeight = height
                             previous?.close()
+                            performanceLog?.recordEvent("resize:${width}x${height}")
                             FrameHub.started("捕获窗口 ${width}×${height}")
                         }.onFailure { error ->
                             FrameHub.started("捕获窗口调整失败 · ${error.message ?: "保持原尺寸"}")
@@ -184,6 +202,8 @@ class ProjectionService : Service() {
         virtualDisplay = null
         imageReader?.close()
         imageReader = null
+        performanceLog?.stopSession()
+        performanceLog = null
         val pipelineToClose = pipeline
         pipeline = null
         worker?.post { pipelineToClose?.close() }
@@ -195,6 +215,7 @@ class ProjectionService : Service() {
         captureWidth = 0
         captureHeight = 0
         captureDensity = 0
+        captureFrameCount = 0L
     }
 
     private fun buildNotification(): Notification {
@@ -229,9 +250,17 @@ class ProjectionService : Service() {
         ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2).also { reader ->
             reader.setOnImageAvailableListener({ availableReader ->
                 availableReader.acquireLatestImage()?.use { image ->
+                    captureFrameCount += 1
                     val bitmap = image.toBitmap()
                     val processedFrames = pipeline?.processWithInterpolation(bitmap) ?: return@use
                     processedFrames.forEach { processed ->
+                        performanceLog?.recordFrame(
+                            captureFrame = captureFrameCount,
+                            outputFrame = processed.frameIndex,
+                            backend = currentBackendLabel,
+                            inferenceMs = processed.inferenceMs,
+                            averageInferenceMs = processed.averageInferenceMs,
+                        )
                         FrameHub.update(
                             frame = processed.bitmap,
                             backendLabel = currentBackendLabel,

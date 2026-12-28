@@ -12,6 +12,7 @@ import com.example.superframe.processing.ModelPackStore
 import com.example.superframe.processing.P0ModelCatalog
 import com.example.superframe.processing.P0ModelId
 import com.example.superframe.processing.P0ModelSpec
+import com.example.superframe.processing.PerformanceLogStore
 import com.example.superframe.processing.VfiModelCatalog
 import com.example.superframe.processing.VfiModelId
 import com.example.superframe.processing.VfiModelPackStore
@@ -28,6 +29,8 @@ class SuperFrameViewModel(application: Application) : AndroidViewModel(applicati
     private val vfiModelStore = VfiModelPackStore(application)
     private val _modelStatus = MutableStateFlow(modelStore.status())
     val modelStatus: StateFlow<String> = _modelStatus
+    private val _modelDownloadState = MutableStateFlow(ModelDownloadState())
+    val modelDownloadState: StateFlow<ModelDownloadState> = _modelDownloadState
     val p0Models: List<P0ModelSpec> = P0ModelCatalog.all
     private val _selectedModel = MutableStateFlow(
         modelStore.activeModel()?.spec ?: P0ModelCatalog.default,
@@ -54,6 +57,7 @@ class SuperFrameViewModel(application: Application) : AndroidViewModel(applicati
             Intent(getApplication(), ProjectionService::class.java),
         )
         FrameHub.stopped("已停止捕获")
+        refreshPerformanceLogStatus()
     }
 
     fun selectModel(modelId: P0ModelId) {
@@ -79,6 +83,46 @@ class SuperFrameViewModel(application: Application) : AndroidViewModel(applicati
                     modelStore.status()
                 },
                 onFailure = { "安装失败 · ${it.message ?: "无法读取模型"}" },
+            )
+        }
+    }
+
+    fun downloadSelectedModel() {
+        if (_modelDownloadState.value.downloading) return
+        val spec = _selectedModel.value
+        _modelDownloadState.value = ModelDownloadState(
+            downloading = true,
+            modelName = spec.displayName,
+            message = "准备下载",
+        )
+        viewModelScope.launch {
+            var lastReportedPercent = -1
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    modelStore.download(spec) { downloaded, total ->
+                        val percent = if (total > 0L) (downloaded * 100 / total).toInt() else -1
+                        if (percent != lastReportedPercent) {
+                            lastReportedPercent = percent
+                            _modelDownloadState.value = ModelDownloadState(
+                                downloading = true,
+                                modelName = spec.displayName,
+                                downloadedBytes = downloaded,
+                                totalBytes = total,
+                                message = if (percent >= 0) "下载中 $percent%" else "下载中",
+                            )
+                        }
+                    }
+                }
+            }
+            _modelDownloadState.value = result.fold(
+                onSuccess = {
+                    _selectedModel.value = spec
+                    _modelStatus.value = modelStore.status()
+                    ModelDownloadState(modelName = spec.displayName, message = "下载完成")
+                },
+                onFailure = {
+                    ModelDownloadState(modelName = spec.displayName, message = "下载失败 · ${it.message ?: "网络或校验错误"}")
+                },
             )
         }
     }
@@ -109,4 +153,34 @@ class SuperFrameViewModel(application: Application) : AndroidViewModel(applicati
             )
         }
     }
+
+    fun exportPerformanceLog(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { PerformanceLogStore(getApplication()).copyLatestTo(uri) }
+            }
+            _performanceLogStatus.value = result.fold(
+                onSuccess = { "已导出性能日志 · ${it / 1024} KB" },
+                onFailure = { "导出失败 · ${it.message ?: "没有可用日志"}" },
+            )
+        }
+    }
+
+    fun refreshPerformanceLogStatus() {
+        _performanceLogStatus.value = PerformanceLogStore(getApplication()).status()
+    }
+
+    private val _performanceLogStatus = MutableStateFlow(PerformanceLogStore(application).status())
+    val performanceLogStatus: StateFlow<String> = _performanceLogStatus
+}
+
+data class ModelDownloadState(
+    val downloading: Boolean = false,
+    val modelName: String = "",
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val message: String = "",
+) {
+    val progress: Float?
+        get() = totalBytes.takeIf { it > 0L }?.let { downloadedBytes.toFloat() / it }
 }
