@@ -43,6 +43,8 @@ adb shell monkey -p com.example.superframe 1
 
 模型契约确定后，在 `LiteRtBackend.enhance` 中补充输入张量预处理、SR 输出重建和 VFI 时间戳调度。模型会话在服务生命周期内复用，不应每帧重新编译。
 
+Qualcomm AI Hub Models 的全量目录、超分资产和分层接入建议见 [`docs/qaihub-sr-model-selection.md`](docs/qaihub-sr-model-selection.md)。首版默认候选是 QuickSRNetLarge w8a8，QuickSRNetMedium 和 QuickSRNetSmall 用作温控降级档。
+
 ## 已知边界
 
 - DRM 或 `FLAG_SECURE` 内容可能显示黑屏

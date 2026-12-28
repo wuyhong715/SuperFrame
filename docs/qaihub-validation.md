@@ -11,9 +11,11 @@ cd SuperFrame
 python3 -m venv .qaihub-venv
 .qaihub-venv/bin/python -m pip install --upgrade pip
 .qaihub-venv/bin/python -m pip install qai-hub
+.qaihub-venv/bin/python -m pip install qai-hub-models-cli
 ```
 
 CLI 入口是 `.qaihub-venv/bin/qai-hub`。虚拟环境已被 `.gitignore` 忽略。
+模型目录 CLI 入口是 `.qaihub-venv/bin/qai-hub-models`，用于浏览和下载 Qualcomm 已发布的优化资产。
 
 ## 配置认证
 

@@ -1,0 +1,1022 @@
+{
+  "release": "0.70.0",
+  "models": [
+    {
+      "id": "basicvsr_pp",
+      "name": "BasicVSR-PlusPlus",
+      "headline": "Sharpen and upscale low-resolution video frames 4x using temporal context.",
+      "description": "BasicVSR++ is a video super-resolution model that upscales low-resolution video frames by 4x using bidirectional temporal propagation, second-order deformable alignment, and SPyNet optical flow estimation (CVPR 2022).",
+      "license_type": "MODEL_LICENSE_APACHE_2_0",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A8"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "64x64"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "basicvsr_plusplus_reds4.pth"
+        },
+        {
+          "key": "Model size (feat_extract) (float)",
+          "string_value": "1.42 MB"
+        },
+        {
+          "key": "Model size (feat_extract) (w8a8)",
+          "string_value": "441 KB"
+        },
+        {
+          "key": "Model size (flownet) (float)",
+          "string_value": "5.85 MB"
+        },
+        {
+          "key": "Model size (flownet) (w8a8)",
+          "string_value": "1.66 MB"
+        },
+        {
+          "key": "Model size (prop_backward_1) (float)",
+          "string_value": "6.68 MB"
+        },
+        {
+          "key": "Model size (prop_backward_1) (w8a8)",
+          "string_value": "2.89 MB"
+        },
+        {
+          "key": "Model size (prop_backward_2) (float)",
+          "string_value": "6.96 MB"
+        },
+        {
+          "key": "Model size (prop_backward_2) (w8a8)",
+          "string_value": "2.96 MB"
+        },
+        {
+          "key": "Model size (prop_forward_1) (float)",
+          "string_value": "6.82 MB"
+        },
+        {
+          "key": "Model size (prop_forward_1) (w8a8)",
+          "string_value": "2.93 MB"
+        },
+        {
+          "key": "Model size (prop_forward_2) (float)",
+          "string_value": "7.11 MB"
+        },
+        {
+          "key": "Model size (prop_forward_2) (w8a8)",
+          "string_value": "3.00 MB"
+        },
+        {
+          "key": "Model size (reconstruction) (float)",
+          "string_value": "3.40 MB"
+        },
+        {
+          "key": "Model size (reconstruction) (w8a8)",
+          "string_value": "991 KB"
+        },
+        {
+          "int_value": "2",
+          "key": "Number of input frames"
+        },
+        {
+          "key": "Number of parameters (feat_extract)",
+          "string_value": "371K"
+        },
+        {
+          "key": "Number of parameters (flownet)",
+          "string_value": "1.52M"
+        },
+        {
+          "key": "Number of parameters (prop_backward_1)",
+          "string_value": "1.71M"
+        },
+        {
+          "key": "Number of parameters (prop_backward_2)",
+          "string_value": "1.78M"
+        },
+        {
+          "key": "Number of parameters (prop_forward_1)",
+          "string_value": "1.74M"
+        },
+        {
+          "key": "Number of parameters (prop_forward_2)",
+          "string_value": "1.82M"
+        },
+        {
+          "key": "Number of parameters (reconstruction)",
+          "string_value": "888K"
+        }
+      ],
+      "numerics_benchmark": null,
+      "disabled_paths": [
+        {
+          "precision": "PRECISION_FLOAT",
+          "runtime": "RUNTIME_TFLITE",
+          "scorecard_failure": "Failing jobs: j5714v2n5 j5m1mve75 jprm016kg jp8dxw0q5"
+        },
+        {
+          "precision": "PRECISION_W8A8",
+          "runtime": "RUNTIME_TFLITE",
+          "scorecard_failure": "Failing jobs: jgndkryqp"
+        }
+      ],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": []
+    },
+    {
+      "id": "esrgan",
+      "name": "ESRGAN",
+      "headline": "Upscale images and remove image noise.",
+      "description": "ESRGAN is a machine learning model that upscales an image with minimal loss in quality.",
+      "license_type": "MODEL_LICENSE_APACHE_2_0",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A16"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "ESRGAN_x4"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "63.9 MB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "16.7M"
+        }
+      ],
+      "numerics_benchmark": {
+        "dataset_name": "bsd100",
+        "metric_name": "Peak Signal-to-Noise Ratio (PSNR)",
+        "source": "ESRGAN source repo",
+        "unit": "dB",
+        "value": 27.85
+      },
+      "disabled_paths": [],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": [
+        {
+          "component": "ESRGAN",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 350,
+              "min": 6
+            },
+            "inference_time_milliseconds": 37.65,
+            "layer_counts": {
+              "npu": 1024,
+              "total": 1024
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_FLOAT",
+          "profile_job": {
+            "id": "j5697r775",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        }
+      ]
+    },
+    {
+      "id": "nafssr",
+      "name": "NAFSSR",
+      "headline": "Upscale images in real time using stereo technique.",
+      "description": "NAFNET is designed for lightweight real-time upscaling of images.",
+      "license_type": "MODEL_LICENSE_MIT",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A16"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "NAFSSR-S_2x"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "6.2 MB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "1.54M"
+        }
+      ],
+      "numerics_benchmark": null,
+      "disabled_paths": [
+        {
+          "disable_devices": [
+            "Samsung Galaxy S22 (Family)",
+            "SA8295P ADP",
+            "Dragonwing RB3 Gen 2 Vision Kit"
+          ],
+          "issue": "https://github.com/qcom-ai-hub/tetracode/issues/22509 (HTP v68/v69 reject 16-bit x 16-bit MatMul; context binary generation fails with exit code 14)",
+          "precision": "PRECISION_W8A16",
+          "runtime": "RUNTIME_QNN_CONTEXT_BINARY"
+        },
+        {
+          "disable_devices": [
+            "Samsung Galaxy S22 (Family)",
+            "SA8295P ADP",
+            "Dragonwing RB3 Gen 2 Vision Kit"
+          ],
+          "issue": "https://github.com/qcom-ai-hub/tetracode/issues/22509 (HTP v68/v69 reject 16-bit x 16-bit MatMul; context binary generation fails with exit code 14)",
+          "precision": "PRECISION_W8A16",
+          "runtime": "RUNTIME_PRECOMPILED_QNN_ONNX"
+        }
+      ],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": []
+    },
+    {
+      "id": "quicksrnetlarge",
+      "name": "QuickSRNetLarge",
+      "headline": "Upscale images and remove image noise.",
+      "description": "QuickSRNet Large is designed for upscaling images on mobile platforms to sharpen in real-time.",
+      "license_type": "MODEL_LICENSE_BSD_3_CLAUSE",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A8"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "quicksrnet_large_3x_checkpoint"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "1.67 MB"
+        },
+        {
+          "key": "Model size (w8a8)",
+          "string_value": "462 KB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "436K"
+        }
+      ],
+      "numerics_benchmark": {
+        "dataset_name": "set14",
+        "metric_name": "Peak Signal-to-Noise Ratio (PSNR)",
+        "source": "AIMET Model Zoo",
+        "unit": "dB",
+        "value": 33.24
+      },
+      "disabled_paths": [],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": [
+        {
+          "component": "QuickSRNetLarge",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 28,
+              "min": 0
+            },
+            "inference_time_milliseconds": 1.082,
+            "layer_counts": {
+              "npu": 33,
+              "total": 33
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_FLOAT",
+          "profile_job": {
+            "id": "jpyko664g",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        },
+        {
+          "component": "QuickSRNetLarge",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 33,
+              "min": 0
+            },
+            "inference_time_milliseconds": 0.382,
+            "layer_counts": {
+              "npu": 35,
+              "total": 35
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_W8A8",
+          "profile_job": {
+            "id": "jgo7l31d5",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quicksrnetmedium",
+      "name": "QuickSRNetMedium",
+      "headline": "Upscale images and remove image noise.",
+      "description": "QuickSRNet Medium is designed for upscaling images on mobile platforms to sharpen in real-time.",
+      "license_type": "MODEL_LICENSE_BSD_3_CLAUSE",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A8"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "quicksrnet_medium_3x_checkpoint"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "243 KB"
+        },
+        {
+          "key": "Model size (w8a8)",
+          "string_value": "73.9 KB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "61.0K"
+        }
+      ],
+      "numerics_benchmark": {
+        "dataset_name": "set14",
+        "metric_name": "Peak Signal-to-Noise Ratio (PSNR)",
+        "source": "AIMET Model Zoo",
+        "unit": "dB",
+        "value": 32.78
+      },
+      "disabled_paths": [],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": [
+        {
+          "component": "QuickSRNetMedium",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 25,
+              "min": 0
+            },
+            "inference_time_milliseconds": 0.484,
+            "layer_counts": {
+              "npu": 19,
+              "total": 19
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_FLOAT",
+          "profile_job": {
+            "id": "jgo7rxl15",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        },
+        {
+          "component": "QuickSRNetMedium",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 24,
+              "min": 0
+            },
+            "inference_time_milliseconds": 0.221,
+            "layer_counts": {
+              "npu": 21,
+              "total": 21
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_W8A8",
+          "profile_job": {
+            "id": "jp08jwne5",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quicksrnetsmall",
+      "name": "QuickSRNetSmall",
+      "headline": "Upscale images and remove image noise.",
+      "description": "QuickSRNet Small is designed for upscaling images on mobile platforms to sharpen in real-time.",
+      "license_type": "MODEL_LICENSE_BSD_3_CLAUSE",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A8"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "quicksrnet_small_3x_checkpoint"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "133 KB"
+        },
+        {
+          "key": "Model size (w8a8)",
+          "string_value": "41.7 KB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "33.3K"
+        }
+      ],
+      "numerics_benchmark": {
+        "dataset_name": "set14",
+        "metric_name": "Peak Signal-to-Noise Ratio (PSNR)",
+        "source": "AIMET Model Zoo",
+        "unit": "dB",
+        "value": 32.52
+      },
+      "disabled_paths": [],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": [
+        {
+          "component": "QuickSRNetSmall",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 24,
+              "min": 0
+            },
+            "inference_time_milliseconds": 0.435,
+            "layer_counts": {
+              "npu": 13,
+              "total": 13
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_FLOAT",
+          "profile_job": {
+            "id": "jg97zy285",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        },
+        {
+          "component": "QuickSRNetSmall",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 24,
+              "min": 0
+            },
+            "inference_time_milliseconds": 0.204,
+            "layer_counts": {
+              "npu": 15,
+              "total": 15
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_W8A8",
+          "profile_job": {
+            "id": "jp46yd715",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        }
+      ]
+    },
+    {
+      "id": "real_esrgan_general_x4v3",
+      "name": "Real-ESRGAN-General-x4v3",
+      "headline": "Upscale images and remove image noise.",
+      "description": "Real-ESRGAN is a machine learning model that upscales an image with minimal loss in quality.",
+      "license_type": "MODEL_LICENSE_BSD_3_CLAUSE",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A8"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "realesr-general-x4v3"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "4.65 MB"
+        },
+        {
+          "key": "Model size (w8a8)",
+          "string_value": "1.25 MB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "1.21M"
+        }
+      ],
+      "numerics_benchmark": {
+        "dataset_name": "bsd300",
+        "metric_name": "Peak Signal-to-Noise Ratio (PSNR)",
+        "source": "AI Hub Models Reference Eval",
+        "unit": "dB",
+        "value": 27.1
+      },
+      "disabled_paths": [],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": [
+        {
+          "component": "Real-ESRGAN-General-x4v3",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 156,
+              "min": 0
+            },
+            "inference_time_milliseconds": 3.219,
+            "layer_counts": {
+              "npu": 74,
+              "total": 74
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_FLOAT",
+          "profile_job": {
+            "id": "j5qxlznnp",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        },
+        {
+          "component": "Real-ESRGAN-General-x4v3",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 40,
+              "min": 0
+            },
+            "inference_time_milliseconds": 0.928,
+            "layer_counts": {
+              "npu": 76,
+              "total": 76
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_W8A8",
+          "profile_job": {
+            "id": "jprmlok0g",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        }
+      ]
+    },
+    {
+      "id": "real_esrgan_x4plus",
+      "name": "Real-ESRGAN-x4plus",
+      "headline": "Upscale images and remove image noise.",
+      "description": "Real-ESRGAN is a machine learning model that upscales an image with minimal loss in quality. The implementation is a derivative of the Real-ESRGAN-x4plus architecture, a larger and more powerful version compared to the Real-ESRGAN-general-x4v3 architecture.",
+      "license_type": "MODEL_LICENSE_BSD_3_CLAUSE",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A8"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "RealESRGAN_x4plus"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "63.9 MB"
+        },
+        {
+          "key": "Model size (w8a8)",
+          "string_value": "16.7 MB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "16.7M"
+        }
+      ],
+      "numerics_benchmark": {
+        "dataset_name": "bsd300",
+        "metric_name": "Peak Signal-to-Noise Ratio (PSNR)",
+        "source": "AI Hub Models Reference Eval",
+        "unit": "dB",
+        "value": 26.6
+      },
+      "disabled_paths": [],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": [
+        {
+          "component": "Real-ESRGAN-x4plus",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 342,
+              "min": 3
+            },
+            "inference_time_milliseconds": 37.473,
+            "layer_counts": {
+              "npu": 1025,
+              "total": 1025
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_FLOAT",
+          "profile_job": {
+            "id": "j5qxllrop",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        },
+        {
+          "component": "Real-ESRGAN-x4plus",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 418,
+              "min": 5
+            },
+            "inference_time_milliseconds": 11.339,
+            "layer_counts": {
+              "npu": 1898,
+              "total": 1898
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_W8A8",
+          "profile_job": {
+            "id": "j5w0llx4p",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sesr_m5",
+      "name": "SESR-M5",
+      "headline": "Upscale images in real time.",
+      "description": "SESR M5 performs efficient on-device upscaling of images.",
+      "license_type": "MODEL_LICENSE_BSD_3_CLAUSE",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A8"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "sesr_m5_3x_checkpoint"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "1.32 MB"
+        },
+        {
+          "key": "Model size (w8a8)",
+          "string_value": "395 KB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "343K"
+        }
+      ],
+      "numerics_benchmark": {
+        "dataset_name": "set14",
+        "metric_name": "Peak Signal-to-Noise Ratio (PSNR)",
+        "source": "AIMET Model Zoo",
+        "unit": "dB",
+        "value": 32.57
+      },
+      "disabled_paths": [],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": [
+        {
+          "component": "SESR-M5",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 29,
+              "min": 0
+            },
+            "inference_time_milliseconds": 1.04,
+            "layer_counts": {
+              "npu": 27,
+              "total": 27
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_FLOAT",
+          "profile_job": {
+            "id": "jp08mxrn5",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        },
+        {
+          "component": "SESR-M5",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 32,
+              "min": 0
+            },
+            "inference_time_milliseconds": 0.381,
+            "layer_counts": {
+              "npu": 29,
+              "total": 29
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_W8A8",
+          "profile_job": {
+            "id": "jgndzwnvp",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        }
+      ]
+    },
+    {
+      "id": "srgan",
+      "name": "SRGAN",
+      "headline": "Upscale images in real time.",
+      "description": "SRGAN is designed for lightweight real-time upscaling of images.",
+      "license_type": "MODEL_LICENSE_APACHE_2_0",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A8",
+        "PRECISION_W8A16"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "SRGAN_x4-ImageNet.pth"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "5.92 MB"
+        },
+        {
+          "key": "Model size (w8a16)",
+          "string_value": "1.72 MB"
+        },
+        {
+          "key": "Model size (w8a8)",
+          "string_value": "1.58 MB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "1.55M"
+        }
+      ],
+      "numerics_benchmark": {
+        "dataset_name": "set14",
+        "metric_name": "Peak Signal-to-Noise Ratio (PSNR)",
+        "source": "https://github.com/Lornatang/SRGAN-PyTorch",
+        "unit": "dB",
+        "value": 26.02
+      },
+      "disabled_paths": [],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": [
+        {
+          "component": "SRGAN",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 168,
+              "min": 7
+            },
+            "inference_time_milliseconds": 10.191,
+            "layer_counts": {
+              "npu": 84,
+              "total": 84
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_FLOAT",
+          "profile_job": {
+            "id": "jp8de8885",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        },
+        {
+          "component": "SRGAN",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 46,
+              "min": 0
+            },
+            "inference_time_milliseconds": 3.9,
+            "layer_counts": {
+              "npu": 86,
+              "total": 86
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_W8A8",
+          "profile_job": {
+            "id": "jp8de8xx5",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        }
+      ]
+    },
+    {
+      "id": "xlsr",
+      "name": "XLSR",
+      "headline": "Upscale images in real time.",
+      "description": "XLSR is designed for lightweight real-time upscaling of images.",
+      "license_type": "MODEL_LICENSE_BSD_3_CLAUSE",
+      "supported_precisions": [
+        "PRECISION_FLOAT",
+        "PRECISION_W8A8"
+      ],
+      "technical_details": [
+        {
+          "key": "Input resolution",
+          "string_value": "128x128"
+        },
+        {
+          "key": "Model checkpoint",
+          "string_value": "xlsr_3x_checkpoint"
+        },
+        {
+          "key": "Model size (float)",
+          "string_value": "115 KB"
+        },
+        {
+          "key": "Model size (w8a8)",
+          "string_value": "45.6 KB"
+        },
+        {
+          "key": "Number of parameters",
+          "string_value": "28.0K"
+        }
+      ],
+      "numerics_benchmark": {
+        "dataset_name": "set14",
+        "metric_name": "Peak Signal-to-Noise Ratio (PSNR)",
+        "source": "AIMET Model Zoo",
+        "unit": "dB",
+        "value": 32.57
+      },
+      "disabled_paths": [],
+      "has_on_target_demo": true,
+      "supported_s25_tflite_performance": [
+        {
+          "component": "XLSR",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 31,
+              "min": 0
+            },
+            "inference_time_milliseconds": 0.968,
+            "layer_counts": {
+              "npu": 19,
+              "total": 19
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_FLOAT",
+          "profile_job": {
+            "id": "jpx8lzk35",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        },
+        {
+          "component": "XLSR",
+          "device": "Samsung Galaxy S25",
+          "metrics": {
+            "estimated_peak_memory_range_mb": {
+              "max": 31,
+              "min": 0
+            },
+            "inference_time_milliseconds": 0.213,
+            "layer_counts": {
+              "npu": 21,
+              "total": 21
+            },
+            "primary_compute_unit": "NPU"
+          },
+          "precision": "PRECISION_W8A8",
+          "profile_job": {
+            "id": "j5m10lz95",
+            "status": "Passed"
+          },
+          "runtime": "RUNTIME_TFLITE",
+          "tool_versions": {
+            "litert": "1.4.2",
+            "qairt": "2.51.0.260929181845"
+          }
+        }
+      ]
+    }
+  ]
+}
