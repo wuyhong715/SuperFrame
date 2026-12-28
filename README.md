@@ -52,6 +52,8 @@ Qualcomm AI Hub Models 的全量目录、超分资产和分层接入建议见 [`
 
 VFI 模型选型和接入约束见 [`docs/vfi-model-selection.md`](docs/vfi-model-selection.md)，部署包转换契约见 [`docs/vfi-deployment.md`](docs/vfi-deployment.md)。AI Hub Models 0.70.0 没有现成 VFI 资产，仓库中的模型目录是部署包命名和运行时契约，不能把原始 `.pkl` 或 checkpoint 直接改名导入。ANVIL-S 的 H.264 运动矢量优化只适合后续自有播放器路线，当前 MediaProjection 版本使用 ANVIL 风格的 Vulkan 预处理加 NPU INT8 残差合成。
 
+可信源仓库、checkpoint 下载方式、镜像校验和转换记录模板见 [`docs/vfi-model-sources.md`](docs/vfi-model-sources.md) 与 [`docs/vfi-conversion.md`](docs/vfi-conversion.md)。可执行的源权重拉取脚本是 [`scripts/pull_vfi_source_models.sh`](scripts/pull_vfi_source_models.sh)。
+
 第一个 Beta 的发布门禁和剩余阻塞项见 [`docs/beta-readiness.md`](docs/beta-readiness.md)。当前构建适合内部技术 Beta，正式对外 Beta 还需要签名产物、真实模型交付和目标旗舰机验证。
 
 ## 已知边界

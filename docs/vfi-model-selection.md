@@ -93,6 +93,8 @@ AI Hub 官方支持从自有模型导出、编译、下载和真机 profiling。
 
 运行时已经提供三个固定部署包契约和导入入口，详见 [`vfi-deployment.md`](vfi-deployment.md)。当前实现把 IFRNet-S 的移动端部署包定义为 ANVIL 风格 residual graph。它使用 Vulkan 预处理双帧，NPU 运行 INT8 residual 网络，再在 Kotlin 侧完成基准帧合成。这个部署包需要重新导出或蒸馏，不能把官方 IFRNet frame-synthesis checkpoint 直接当作 residual 模型。
 
+官方仓库、checkpoint 来源和 RIFE 镜像的固定 SHA256 见 [`vfi-model-sources.md`](vfi-model-sources.md)。源权重拉取后必须按 [`vfi-conversion.md`](vfi-conversion.md) 记录转换过程，未转换的 `.pkl`、`.pth` 不进入应用下载器。
+
 ## 参考来源
 
 - [Qualcomm AI Hub Models catalog and export workflow](https://github.com/qualcomm/ai-hub-models/blob/main/src/README.md)

@@ -47,6 +47,7 @@ import com.example.superframe.processing.P0ModelSpec
 import com.example.superframe.ModelDownloadState
 import com.example.superframe.processing.VfiModelId
 import com.example.superframe.processing.VfiModelSpec
+import com.example.superframe.processing.VfiSourceCatalog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -299,6 +300,14 @@ private fun BackendCard(
                         Text(vfiStatus, style = MaterialTheme.typography.bodyMedium)
                     }
                     OutlinedButton(onClick = onImportVfiModel) { Text("导入 VFI") }
+                }
+                selectedVfiModel?.let { model ->
+                    val source = VfiSourceCatalog.get(model.id)
+                    Text(
+                        "可信来源：${source.repositoryUrl} · ${source.license} · ${if (source.conversionRequired) "需先转换" else "可直接部署"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Text(
                     "只能导入转换后的 .tflite 部署包。RIFE .pkl 与 IFRNet 原始 checkpoint 需要先导出为固定 [1,256,448,6]、NHWC、INT8 模型。",

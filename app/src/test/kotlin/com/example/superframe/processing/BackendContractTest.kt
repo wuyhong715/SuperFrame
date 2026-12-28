@@ -62,4 +62,25 @@ class BackendContractTest {
             assertEquals(1f / 255f, spec.quantizationScale, 0.000001f)
         }
     }
+
+    @Test
+    fun vfiSourceCatalogCoversEveryRuntimeModelAndRequiresConversion() {
+        assertEquals(VfiModelCatalog.all.map { it.id }, VfiSourceCatalog.all.map { it.modelId })
+        VfiSourceCatalog.all.forEach { source ->
+            assertTrue(source.repositoryUrl.startsWith("https://"))
+            assertEquals(40, source.repositoryCommit.length)
+            assertTrue(source.license == "MIT")
+            assertTrue(!source.deploymentReady)
+            assertTrue(source.conversionRequired)
+            source.fallbackUrl?.let { assertTrue(it.startsWith("https://")) }
+        }
+    }
+
+    @Test
+    fun rifeMirrorHashesArePinnedAndIfrnetRequiresManualHashCapture() {
+        assertEquals(64, VfiSourceCatalog.get(VfiModelId.RIFE_V46).expectedSha256?.length)
+        assertEquals(64, VfiSourceCatalog.get(VfiModelId.RIFE_V422_LITE).expectedSha256?.length)
+        assertEquals(null, VfiSourceCatalog.get(VfiModelId.IFRNET_S).expectedSha256)
+        assertTrue(VfiSourceCatalog.get(VfiModelId.IFRNET_S).checkpointUrl!!.contains("dropbox.com"))
+    }
 }
