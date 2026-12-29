@@ -14,10 +14,38 @@ android {
     versionName = "0.1.0"
   }
 
+  val releaseKeystorePath = providers.environmentVariable("SUPERFRAME_KEYSTORE").orNull
+  val releaseKeystorePassword = providers.environmentVariable("SUPERFRAME_KEYSTORE_PASSWORD").orNull
+  val releaseKeyAlias = providers.environmentVariable("SUPERFRAME_KEY_ALIAS").orNull
+  val releaseKeyPassword = providers.environmentVariable("SUPERFRAME_KEY_PASSWORD").orNull
+
+  signingConfigs {
+    create("superframeRelease") {
+      if (releaseKeystorePath != null && releaseKeystorePassword != null &&
+        releaseKeyAlias != null && releaseKeyPassword != null
+      ) {
+        storeFile = file(releaseKeystorePath)
+        storePassword = releaseKeystorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+        storeType = "PKCS12"
+        enableV1Signing = true
+        enableV2Signing = true
+        enableV3Signing = true
+        enableV4Signing = false
+      }
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      if (releaseKeystorePath != null && releaseKeystorePassword != null &&
+        releaseKeyAlias != null && releaseKeyPassword != null
+      ) {
+        signingConfig = signingConfigs.getByName("superframeRelease")
+      }
     }
   }
   compileOptions {
